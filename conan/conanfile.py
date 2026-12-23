@@ -49,3 +49,4 @@ class AosCoreCpp(ConanFile):
     def configure(self):
         self.options["openssl"].no_dso = False
         self.options["openssl"].shared = True
+        self.options["poco"].shared = True

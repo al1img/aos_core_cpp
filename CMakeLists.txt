@@ -101,6 +101,10 @@ set(CMAKE_CXX_STANDARD 17)
 # under a different path, which breaks plain $ORIGIN-relative resolution.
 set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib" "${CMAKE_INSTALL_PREFIX}/lib")
 
+# Conan-provided shared libraries (e.g. Poco) depend on each other but have no rpath of their own. Use DT_RPATH instead
+# of the default DT_RUNPATH, as only the former is also applied when resolving dependencies of the loaded libraries.
+add_link_options(-Wl,--disable-new-dtags)
+
 # ######################################################################################################################
 # External projects
 # ######################################################################################################################
@@ -193,12 +197,20 @@ if(WITH_AOS_INSTALL)
     # from src/sm/app/CMakeLists.txt instead, since they're only relevant when the container runtime is built.
 
     find_package(OpenSSL REQUIRED)
+    find_package(Poco REQUIRED)
     find_package(pkcs11provider REQUIRED)
 
     install(
         DIRECTORY ${openssl_PACKAGE_FOLDER_${AOS_CONAN_CONFIG}}/lib/
         DESTINATION lib
         PATTERN "cmake" EXCLUDE
+    )
+
+    install(
+        DIRECTORY ${poco_PACKAGE_FOLDER_${AOS_CONAN_CONFIG}}/lib/
+        DESTINATION lib
+        FILES_MATCHING
+        PATTERN "libPoco*.so*"
     )
 
     install(FILES ${pkcs11provider_PACKAGE_FOLDER_${AOS_CONAN_CONFIG}}/pkcs11.so DESTINATION lib/ossl-modules)
