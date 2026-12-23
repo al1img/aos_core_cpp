@@ -15,15 +15,15 @@
 #include <core/common/imagemanager/itf/iteminfoprovider.hpp>
 #include <core/common/ocispec/itf/ocispec.hpp>
 #include <core/common/tools/fs.hpp>
+#include <core/sm/launcher/itf/instanceidprovider.hpp>
 #include <core/sm/launcher/itf/instancestatusreceiver.hpp>
 #include <core/sm/launcher/itf/runtime.hpp>
 #include <core/sm/networkmanager/itf/networkmanager.hpp>
 #include <core/sm/resourcemanager/itf/resourceinfoprovider.hpp>
 
 #include <sm/launcher/runtimes/itf/storage.hpp>
+#include <sm/logprovider/itf/instanceidprovider.hpp>
 #include <sm/utils/itf/systemdconn.hpp>
-
-#include "runtimes/container/container.hpp"
 
 #include "config.hpp"
 
@@ -67,11 +67,11 @@ public:
     Error GetRuntimes(Array<RuntimeItf*>& runtimes) const;
 
     /**
-     * Returns container runtime.
+     * Returns instance ID provider used to get instance logs.
      *
-     * @return Container runtime, or nullptr if not found or if container runtime support is not compiled in.
+     * @return first runtime that provides instance IDs, or nullptr if there is no such runtime.
      */
-    ContainerRuntime* GetContainerRuntime() const;
+    logprovider::InstanceIDProviderItf* GetInstanceIDProvider() const;
 
 private:
     std::vector<std::unique_ptr<RuntimeItf>> mRuntimes;

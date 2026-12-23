@@ -147,7 +147,7 @@ TEST_F(RuntimesTest, InitRuntimes)
         EXPECT_EQ(runtimeInfo->mRuntimeID, common::utils::NameUUID(it->mType + "-" + nodeInfo->mNodeID.CStr()).c_str());
     }
 
-    EXPECT_NE(runtimes.GetContainerRuntime(), nullptr);
+    EXPECT_NE(runtimes.GetInstanceIDProvider(), nullptr);
 }
 
 TEST_F(RuntimesTest, InitFailsOnUnsupportedRuntime)
@@ -229,11 +229,11 @@ TEST_F(RuntimesTest, GetRuntimesFailsOnSmallArray)
     EXPECT_EQ(runtimesArray->Size(), 1);
 }
 
-TEST_F(RuntimesTest, GetContainerRuntimeWithoutContainerRuntime)
+TEST_F(RuntimesTest, GetInstanceIDProviderWithoutContainerRuntime)
 {
     Runtimes runtimes;
 
-    EXPECT_EQ(runtimes.GetContainerRuntime(), nullptr);
+    EXPECT_EQ(runtimes.GetInstanceIDProvider(), nullptr);
 
     Config config;
 
@@ -252,7 +252,7 @@ TEST_F(RuntimesTest, GetContainerRuntimeWithoutContainerRuntime)
         mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
 
-    EXPECT_EQ(runtimes.GetContainerRuntime(), nullptr);
+    EXPECT_EQ(runtimes.GetInstanceIDProvider(), nullptr);
 }
 
 } // namespace aos::sm::launcher

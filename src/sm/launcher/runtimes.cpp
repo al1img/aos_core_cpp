@@ -12,6 +12,10 @@
 #include "runtimes/boot/boot.hpp"
 #endif
 
+#ifdef WITH_RUNTIME_CONTAINER
+#include "runtimes/container/container.hpp"
+#endif
+
 #ifdef WITH_RUNTIME_ROOTFS
 #include "runtimes/rootfs/rootfs.hpp"
 #endif
@@ -98,15 +102,13 @@ Error Runtimes::GetRuntimes(Array<RuntimeItf*>& runtimes) const
     return ErrorEnum::eNone;
 }
 
-ContainerRuntime* Runtimes::GetContainerRuntime() const
+logprovider::InstanceIDProviderItf* Runtimes::GetInstanceIDProvider() const
 {
-#ifdef WITH_RUNTIME_CONTAINER
     for (const auto& runtime : mRuntimes) {
-        if (auto containerRuntime = dynamic_cast<ContainerRuntime*>(runtime.get()); containerRuntime != nullptr) {
-            return containerRuntime;
+        if (auto provider = dynamic_cast<logprovider::InstanceIDProviderItf*>(runtime.get()); provider != nullptr) {
+            return provider;
         }
     }
-#endif
 
     return nullptr;
 }

@@ -161,7 +161,7 @@ void AosCore::Init(const std::string& configFile)
 
     // Initialize logprovider
 
-    err = mLogProvider.Init(mConfig.mLogging, mRuntimes.GetContainerRuntime(), mSMClient);
+    err = mLogProvider.Init(mConfig.mLogging, mRuntimes.GetInstanceIDProvider(), mSMClient);
     AOS_ERROR_CHECK_AND_THROW(err, "can't initialize logprovider");
 
     // Initialize SM client
