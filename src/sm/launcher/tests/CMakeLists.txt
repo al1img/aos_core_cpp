@@ -22,7 +22,7 @@ set(LIBRARIES aos::core::common::tests::utils aos::core::sm::tests::mocks aos::s
 # Runtimes
 # ######################################################################################################################
 
-get_filename_component(RUNTIMES_DIR ${CMAKE_CURRENT_BINARY_DIR}/../runtimes ABSOLUTE)
+add_subdirectory(testruntime)
 
 # ######################################################################################################################
 # Target
@@ -35,13 +35,9 @@ add_test(
     SOURCES
     ${SOURCES}
     DEFINES
-    RUNTIMES_DIR="${RUNTIMES_DIR}"
+    TEST_RUNTIME="$<TARGET_FILE:aos::sm::testruntime>"
     LIBRARIES
     ${LIBRARIES}
 )
 
-foreach(RUNTIME boot container rootfs)
-    if(TARGET aos::sm::runtimes::${RUNTIME})
-        add_dependencies(${TARGET} aos::sm::runtimes::${RUNTIME})
-    endif()
-endforeach()
+add_dependencies(${TARGET} aos::sm::testruntime)
