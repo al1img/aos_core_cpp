@@ -92,8 +92,8 @@ if(WITH_AOS_INSTALL)
 
         find_program(PATCHELF_EXECUTABLE patchelf REQUIRED)
 
-        install(CODE "execute_process(COMMAND \${PATCHELF_EXECUTABLE} --set-rpath \"${AOS_CRUN_RPATH}\"
-             \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/crun\")"
+        install(CODE "execute_process(COMMAND \"${PATCHELF_EXECUTABLE}\" --set-rpath \"${AOS_CRUN_RPATH}\"
+             \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/crun\" COMMAND_ERROR_IS_FATAL ANY)"
         )
 
         # conmon is the container monitor that launches crun and records container exit status. It's statically
