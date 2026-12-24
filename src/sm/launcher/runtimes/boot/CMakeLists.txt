@@ -14,7 +14,7 @@ set(TARGET_NAME boot)
 # Sources
 # ######################################################################################################################
 
-set(SOURCES boot.cpp config.cpp efibootcontroller.cpp efivar.cpp partitionmanager.cpp)
+set(SOURCES boot.cpp config.cpp efibootcontroller.cpp efivar.cpp partitionmanager.cpp plugin.cpp)
 
 # ######################################################################################################################
 # Libraries
@@ -42,7 +42,7 @@ set(LIBRARIES
 # Target
 # ######################################################################################################################
 
-add_module(
+add_plugin(
     TARGET_NAME
     ${TARGET_NAME}
     LOG_MODULE
@@ -50,11 +50,20 @@ add_module(
     ${AOS_STACK_USAGE}
     SOURCES
     ${SOURCES}
-    HEADERS
-    ${HEADERS}
     LIBRARIES
     ${LIBRARIES}
+    PROPERTIES
+    OUTPUT_NAME
+    aos${TARGET_NAME}runtime
+    EXPORTS
+    AosCreateRuntime
 )
+
+# ######################################################################################################################
+# Install
+# ######################################################################################################################
+
+install(TARGETS ${TARGET} LIBRARY DESTINATION lib/aos/runtimes)
 
 # ######################################################################################################################
 # Tests

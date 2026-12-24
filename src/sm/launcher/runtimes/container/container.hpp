@@ -26,11 +26,6 @@
 namespace aos::sm::launcher {
 
 /**
- * Container runtime name.
- */
-constexpr auto cRuntimeContainer = "container";
-
-/**
  * Container runtime implementation.
  */
 class ContainerRuntime : public RuntimeItf, public RunStatusReceiverItf, public logprovider::InstanceIDProviderItf {

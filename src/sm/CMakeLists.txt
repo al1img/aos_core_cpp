@@ -18,18 +18,6 @@ message(STATUS "WITH_RUNTIME_ROOTFS           = ${WITH_RUNTIME_ROOTFS}")
 message(STATUS "WITH_RUNTIME_CONTAINER        = ${WITH_RUNTIME_CONTAINER}")
 message(STATUS)
 
-if(WITH_RUNTIME_BOOT)
-    add_definitions(-DWITH_RUNTIME_BOOT)
-endif()
-
-if(WITH_RUNTIME_ROOTFS)
-    add_definitions(-DWITH_RUNTIME_ROOTFS)
-endif()
-
-if(WITH_RUNTIME_CONTAINER)
-    add_definitions(-DWITH_RUNTIME_CONTAINER)
-endif()
-
 # ######################################################################################################################
 # Dependencies
 # ######################################################################################################################

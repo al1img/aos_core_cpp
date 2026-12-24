@@ -8,7 +8,7 @@
     "storageDir": "/var/aos/storages",
     "runtimes": [
         {
-            "plugin": "container",
+            "plugin": "@CMAKE_INSTALL_PREFIX@/lib/aos/runtimes/libaoscontainerruntime.so",
             "type": "crun",
             "config": {
                 "stateDir": "/var/aos/states",

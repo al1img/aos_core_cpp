@@ -25,7 +25,7 @@ set(SOURCES
 # Libraries
 # ######################################################################################################################
 
-set(LIBRARIES aos::core::common::tests::utils aos::sm::runtimes::container GTest::gmock_main)
+list(APPEND LIBRARIES aos::core::common::tests::utils GTest::gmock_main)
 
 # ######################################################################################################################
 # Target
@@ -37,6 +37,8 @@ add_test(
     LOG_MODULE
     SOURCES
     ${SOURCES}
+    OBJECTS
+    ${TARGET}
     LIBRARIES
     ${LIBRARIES}
 )

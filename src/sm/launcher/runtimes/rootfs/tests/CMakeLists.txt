@@ -16,7 +16,7 @@ set(SOURCES config.cpp rootfs.cpp)
 # Libraries
 # ######################################################################################################################
 
-set(LIBRARIES aos::core::common::tests::utils aos::core::sm::tests::mocks aos::sm::runtimes::rootfs GTest::gmock_main)
+list(APPEND LIBRARIES aos::core::common::tests::utils aos::core::sm::tests::mocks GTest::gmock_main)
 
 # ######################################################################################################################
 # Target
@@ -28,6 +28,8 @@ add_test(
     LOG_MODULE
     SOURCES
     ${SOURCES}
+    OBJECTS
+    ${TARGET}
     LIBRARIES
     ${LIBRARIES}
 )

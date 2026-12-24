@@ -14,7 +14,7 @@ set(TARGET_NAME rootfs)
 # Sources
 # ######################################################################################################################
 
-set(SOURCES config.cpp rootfs.cpp)
+set(SOURCES config.cpp plugin.cpp rootfs.cpp)
 
 # ######################################################################################################################
 # Libraries
@@ -28,7 +28,7 @@ set(LIBRARIES Poco::JSON aos::common::utils aos::core::common::tools aos::sm::co
 # Target
 # ######################################################################################################################
 
-add_module(
+add_plugin(
     TARGET_NAME
     ${TARGET_NAME}
     LOG_MODULE
@@ -36,11 +36,20 @@ add_module(
     ${AOS_STACK_USAGE}
     SOURCES
     ${SOURCES}
-    HEADERS
-    ${HEADERS}
     LIBRARIES
     ${LIBRARIES}
+    PROPERTIES
+    OUTPUT_NAME
+    aos${TARGET_NAME}runtime
+    EXPORTS
+    AosCreateRuntime
 )
+
+# ######################################################################################################################
+# Install
+# ######################################################################################################################
+
+install(TARGETS ${TARGET} LIBRARY DESTINATION lib/aos/runtimes)
 
 # ######################################################################################################################
 # Tests

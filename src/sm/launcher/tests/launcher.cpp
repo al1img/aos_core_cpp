@@ -23,9 +23,6 @@
 #include <common/utils/utils.hpp>
 
 #include <sm/launcher/runtimes.hpp>
-#include <sm/launcher/runtimes/boot/boot.hpp>
-#include <sm/launcher/runtimes/container/container.hpp>
-#include <sm/launcher/runtimes/rootfs/rootfs.hpp>
 #include <sm/tests/mocks/runtimestoragemock.hpp>
 #include <sm/tests/mocks/systemdconnmock.hpp>
 
@@ -44,6 +41,11 @@ constexpr auto cTestDirRoot = "/tmp/aos_test/sm_launcher";
 /***********************************************************************************************************************
  * Static
  **********************************************************************************************************************/
+
+std::string GetPluginPath(const std::string& runtime)
+{
+    return std::filesystem::path(RUNTIMES_DIR) / runtime / ("libaos" + runtime + "runtime.so");
+}
 
 void CreateNodeInfo(NodeInfo& nodeInfo)
 {
@@ -110,11 +112,11 @@ TEST_F(RuntimesTest, InitRuntimes)
     Config   config;
 
     config.mRuntimes.emplace_back(
-        RuntimeConfig {cRuntimeContainer, "crun", false, "", Poco::makeShared<Poco::JSON::Object>()});
+        RuntimeConfig {GetPluginPath("container"), "crun", false, "", Poco::makeShared<Poco::JSON::Object>()});
     config.mRuntimes.emplace_back(
-        RuntimeConfig {cRuntimeBoot, "aos-vm-boot", true, "", Poco::makeShared<Poco::JSON::Object>()});
+        RuntimeConfig {GetPluginPath("boot"), "aos-vm-boot", true, "", Poco::makeShared<Poco::JSON::Object>()});
     config.mRuntimes.emplace_back(
-        RuntimeConfig {cRuntimeRootfs, "aos-vm-rootfs", true, "", Poco::makeShared<Poco::JSON::Object>()});
+        RuntimeConfig {GetPluginPath("rootfs"), "aos-vm-rootfs", true, "", Poco::makeShared<Poco::JSON::Object>()});
     auto nodeInfo = std::make_unique<NodeInfo>();
 
     CreateNodeInfo(*nodeInfo);
@@ -150,18 +152,53 @@ TEST_F(RuntimesTest, InitRuntimes)
     EXPECT_NE(runtimes.GetInstanceIDProvider(), nullptr);
 }
 
-TEST_F(RuntimesTest, InitFailsOnUnsupportedRuntime)
+TEST_F(RuntimesTest, PluginLogsToApplication)
 {
+    static std::vector<std::string> sModules;
+
+    sModules.clear();
+
+    Log::SetCallback(
+        [](const String& moduleName, LogLevel, const String&) { sModules.emplace_back(moduleName.CStr()); });
+
     Runtimes runtimes;
     Config   config;
 
     config.mRuntimes.emplace_back(
-        RuntimeConfig {"unknown", "unknown", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+        RuntimeConfig {GetPluginPath("rootfs"), "rootfs", true, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+
+    auto nodeInfo = std::make_unique<NodeInfo>();
+
+    CreateNodeInfo(*nodeInfo);
+
+    EXPECT_CALL(mCurrentNodeInfoProviderMock, GetCurrentNodeInfo(_))
+        .WillRepeatedly(DoAll(SetArgReferee<0>(*nodeInfo), Return(ErrorEnum::eNone)));
 
     auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
         mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
         mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
-    EXPECT_TRUE(err.Is(ErrorEnum::eNotSupported)) << tests::utils::ErrorToStr(err);
+
+    tests::utils::InitLog();
+
+    ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
+    EXPECT_THAT(sModules, Contains("rootfs"));
+}
+
+TEST_F(RuntimesTest, InitFailsOnInvalidPlugin)
+{
+    // Not existing library and library that is not a runtime plugin.
+    for (const auto& plugin : {"/unknown/plugin.so", "libc.so.6"}) {
+        Runtimes runtimes;
+        Config   config;
+
+        config.mRuntimes.emplace_back(
+            RuntimeConfig {plugin, "unknown", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+
+        auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
+            mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
+            mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
+        EXPECT_TRUE(err.Is(ErrorEnum::eNotSupported)) << plugin << ": " << tests::utils::ErrorToStr(err);
+    }
 }
 
 TEST_F(RuntimesTest, InitFailsOnRuntimeInitError)
@@ -179,15 +216,15 @@ TEST_F(RuntimesTest, InitFailsOnRuntimeInitError)
 
     EXPECT_CALL(mCurrentNodeInfoProviderMock, GetCurrentNodeInfo(_)).WillRepeatedly(Return(ErrorEnum::eNotFound));
 
-    auto err = initRuntime(
-        RuntimeConfig {cRuntimeContainer, "crun", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+    auto err = initRuntime(RuntimeConfig {
+        GetPluginPath("container"), "crun", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
     EXPECT_TRUE(err.Is(ErrorEnum::eNotFound)) << tests::utils::ErrorToStr(err);
 
     auto bootConfig = Poco::makeShared<Poco::JSON::Object>();
 
     bootConfig->set("detectMode", "invalid-mode");
 
-    err = initRuntime(RuntimeConfig {cRuntimeBoot, "aos-vm-boot", true, cTestDirRoot, bootConfig});
+    err = initRuntime(RuntimeConfig {GetPluginPath("boot"), "aos-vm-boot", true, cTestDirRoot, bootConfig});
     EXPECT_FALSE(err.IsNone());
 
     // Working dir can't be created under a regular file.
@@ -195,7 +232,7 @@ TEST_F(RuntimesTest, InitFailsOnRuntimeInitError)
 
     rootfsConfig->set("workingDir", "/dev/null/rootfs");
 
-    err = initRuntime(RuntimeConfig {cRuntimeRootfs, "aos-vm-rootfs", true, cTestDirRoot, rootfsConfig});
+    err = initRuntime(RuntimeConfig {GetPluginPath("rootfs"), "aos-vm-rootfs", true, cTestDirRoot, rootfsConfig});
     EXPECT_FALSE(err.IsNone());
 }
 
@@ -204,10 +241,10 @@ TEST_F(RuntimesTest, GetRuntimesFailsOnSmallArray)
     Runtimes runtimes;
     Config   config;
 
-    config.mRuntimes.emplace_back(
-        RuntimeConfig {cRuntimeContainer, "crun", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
-    config.mRuntimes.emplace_back(
-        RuntimeConfig {cRuntimeContainer, "runc", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+    config.mRuntimes.emplace_back(RuntimeConfig {
+        GetPluginPath("container"), "crun", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+    config.mRuntimes.emplace_back(RuntimeConfig {
+        GetPluginPath("container"), "runc", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
 
     auto nodeInfo = std::make_unique<NodeInfo>();
 
@@ -237,8 +274,8 @@ TEST_F(RuntimesTest, GetInstanceIDProviderWithoutContainerRuntime)
 
     Config config;
 
-    config.mRuntimes.emplace_back(
-        RuntimeConfig {cRuntimeRootfs, "aos-vm-rootfs", true, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+    config.mRuntimes.emplace_back(RuntimeConfig {
+        GetPluginPath("rootfs"), "aos-vm-rootfs", true, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
 
     auto nodeInfo = std::make_unique<NodeInfo>();
 

@@ -4,88 +4,124 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <dlfcn.h>
+
+#include <string>
+#include <unordered_map>
+
 #include <core/common/tools/logger.hpp>
 
+#include <common/utils/exception.hpp>
+
 #include "runtimes.hpp"
-
-#ifdef WITH_RUNTIME_BOOT
-#include "runtimes/boot/boot.hpp"
-#endif
-
-#ifdef WITH_RUNTIME_CONTAINER
-#include "runtimes/container/container.hpp"
-#endif
-
-#ifdef WITH_RUNTIME_ROOTFS
-#include "runtimes/rootfs/rootfs.hpp"
-#endif
+#include "runtimes/itf/plugin.hpp"
 
 namespace aos::sm::launcher {
+
+namespace {
+
+/***********************************************************************************************************************
+ * Static
+ **********************************************************************************************************************/
+
+constexpr auto cCreateRuntimeFunc = "AosCreateRuntime";
+
+/**
+ * Keeps application interfaces available for plugins.
+ */
+class PluginContext : public PluginContextItf {
+public:
+    template <typename T>
+    void Add(T& itf)
+    {
+        mInterfaces[typeid(T).name()] = &itf;
+    }
+
+    LogCallback GetLogCallback() override
+    {
+        return
+            [](const String& moduleName, LogLevel level, const String& message) { Log(moduleName, level) << message; };
+    }
+
+private:
+    void* GetInterface(const char* name) override
+    {
+        const auto it = mInterfaces.find(name);
+        if (it == mInterfaces.end()) {
+            LOG_ERR() << "Interface required by plugin is not provided" << Log::Field("name", name);
+
+            AOS_ERROR_THROW(ErrorEnum::eNotFound, "plugin interface not found");
+        }
+
+        return it->second;
+    }
+
+    std::unordered_map<std::string, void*> mInterfaces;
+};
+
+Error CreateRuntime(const RuntimeConfig& config, PluginContextItf& context, std::unique_ptr<RuntimeItf>& runtime)
+{
+    // The library is never closed: its code should be available as long as the runtime and its threads exist. Loading
+    // the same library again returns the same handle.
+    auto library = dlopen(config.mPlugin.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (library == nullptr) {
+        LOG_ERR() << "Can't load plugin" << Log::Field("reason", dlerror());
+
+        return AOS_ERROR_WRAP(Error(ErrorEnum::eNotSupported, "can't load plugin"));
+    }
+
+    auto createRuntime = reinterpret_cast<decltype(&AosCreateRuntime)>(dlsym(library, cCreateRuntimeFunc));
+    if (createRuntime == nullptr) {
+        return AOS_ERROR_WRAP(Error(ErrorEnum::eNotSupported, "library is not a runtime plugin"));
+    }
+
+    try {
+        return createRuntime(config, context, runtime);
+    } catch (const std::exception& e) {
+        return AOS_ERROR_WRAP(common::utils::ToAosError(e));
+    }
+}
+
+} // namespace
 
 /***********************************************************************************************************************
  * Public
  **********************************************************************************************************************/
 
-// Which parameters are used depends on which WITH_RUNTIME_* runtimes are compiled in below.
-Error Runtimes::Init(const Config&                              config,
-    [[maybe_unused]] iamclient::CurrentNodeInfoProviderItf&     currentNodeInfoProvider,
-    [[maybe_unused]] common::imagemanager::ItemInfoProviderItf& itemInfoProvider,
-    [[maybe_unused]] networkmanager::NetworkManagerItf&         networkManager,
-    [[maybe_unused]] iamclient::PermHandlerItf&                 permHandler,
-    [[maybe_unused]] resourcemanager::ResourceInfoProviderItf&  resourceInfoProvider,
-    [[maybe_unused]] oci::OCISpecItf& ociSpec, [[maybe_unused]] InstanceStatusReceiverItf& statusReceiver,
-    [[maybe_unused]] sm::utils::SystemdConnItf&       systemdConn,
-    [[maybe_unused]] launcher::InstanceIDProviderItf& instanceIDProvider,
-    [[maybe_unused]] runtimes::StorageItf& runtimeStorage, [[maybe_unused]] fs::FileInfoProviderItf& fileInfoProvider)
+Error Runtimes::Init(const Config& config, iamclient::CurrentNodeInfoProviderItf& currentNodeInfoProvider,
+    common::imagemanager::ItemInfoProviderItf& itemInfoProvider, networkmanager::NetworkManagerItf& networkManager,
+    iamclient::PermHandlerItf& permHandler, resourcemanager::ResourceInfoProviderItf& resourceInfoProvider,
+    oci::OCISpecItf& ociSpec, InstanceStatusReceiverItf& statusReceiver, sm::utils::SystemdConnItf& systemdConn,
+    launcher::InstanceIDProviderItf& instanceIDProvider, runtimes::StorageItf& runtimeStorage,
+    fs::FileInfoProviderItf& fileInfoProvider)
 {
     LOG_DBG() << "Init runtimes" << Log::Field("numRuntimes", config.mRuntimes.size());
+
+    PluginContext context;
+
+    context.Add(currentNodeInfoProvider);
+    context.Add(itemInfoProvider);
+    context.Add(networkManager);
+    context.Add(permHandler);
+    context.Add(resourceInfoProvider);
+    context.Add(ociSpec);
+    context.Add(statusReceiver);
+    context.Add(systemdConn);
+    context.Add(instanceIDProvider);
+    context.Add(runtimeStorage);
+    context.Add(fileInfoProvider);
 
     for (const auto& runtimeConfig : config.mRuntimes) {
         LOG_DBG() << "Init runtime" << Log::Field("plugin", runtimeConfig.mPlugin.c_str())
                   << Log::Field("type", runtimeConfig.mType.c_str());
 
-#ifdef WITH_RUNTIME_CONTAINER
-        if (runtimeConfig.mPlugin == cRuntimeContainer) {
-            auto runtime = std::make_unique<ContainerRuntime>();
+        std::unique_ptr<RuntimeItf> runtime;
 
-            if (auto err = runtime->Init(runtimeConfig, currentNodeInfoProvider, itemInfoProvider, networkManager,
-                    permHandler, resourceInfoProvider, ociSpec, statusReceiver, instanceIDProvider, systemdConn);
-                !err.IsNone()) {
-                return AOS_ERROR_WRAP(err);
-            }
-
-            (void)mRuntimes.emplace_back(std::move(runtime));
-        } else
-#endif
-#ifdef WITH_RUNTIME_BOOT
-            if (runtimeConfig.mPlugin == cRuntimeBoot) {
-            auto runtime = std::make_unique<BootRuntime>();
-
-            if (auto err = runtime->Init(
-                    runtimeConfig, currentNodeInfoProvider, itemInfoProvider, ociSpec, statusReceiver, systemdConn);
-                !err.IsNone()) {
-                return AOS_ERROR_WRAP(err);
-            }
-
-            (void)mRuntimes.emplace_back(std::move(runtime));
-        } else
-#endif
-#ifdef WITH_RUNTIME_ROOTFS
-            if (runtimeConfig.mPlugin == cRuntimeRootfs) {
-            auto runtime = std::make_unique<RootfsRuntime>();
-
-            if (auto err = runtime->Init(runtimeConfig, currentNodeInfoProvider, itemInfoProvider, ociSpec,
-                    statusReceiver, systemdConn, runtimeStorage, fileInfoProvider);
-                !err.IsNone()) {
-                return AOS_ERROR_WRAP(err);
-            }
-
-            (void)mRuntimes.emplace_back(std::move(runtime));
-        } else
-#endif
-        {
-            return AOS_ERROR_WRAP(Error(ErrorEnum::eNotSupported, "runtime is not supported"));
+        if (auto err = CreateRuntime(runtimeConfig, context, runtime); !err.IsNone()) {
+            return AOS_ERROR_WRAP(err);
         }
+
+        (void)mRuntimes.emplace_back(std::move(runtime));
     }
 
     return ErrorEnum::eNone;

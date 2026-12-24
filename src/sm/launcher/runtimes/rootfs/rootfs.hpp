@@ -32,11 +32,6 @@
 namespace aos::sm::launcher {
 
 /**
- * Rootfs runtime name.
- */
-constexpr auto cRuntimeRootfs = "rootfs";
-
-/**
  * Rootfs runtime implementation.
  */
 class RootfsRuntime : public RuntimeItf {

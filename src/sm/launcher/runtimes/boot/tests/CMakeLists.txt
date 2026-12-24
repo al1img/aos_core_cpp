@@ -16,7 +16,7 @@ set(SOURCES boot.cpp config.cpp efibootcontroller.cpp efivar.cpp partitionmanage
 # Libraries
 # ######################################################################################################################
 
-set(LIBRARIES aos::common::tests::utils aos::core::common::tests::utils aos::sm::runtimes::boot GTest::gmock_main)
+list(APPEND LIBRARIES aos::common::tests::utils aos::core::common::tests::utils GTest::gmock_main)
 
 # ######################################################################################################################
 # Test properties
@@ -38,6 +38,8 @@ add_test(
     LOG_MODULE
     SOURCES
     ${SOURCES}
+    OBJECTS
+    ${TARGET}
     LIBRARIES
     ${LIBRARIES}
     PROPERTIES
