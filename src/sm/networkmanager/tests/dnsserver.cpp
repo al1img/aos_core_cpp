@@ -6,9 +6,7 @@
 
 #include <csignal>
 #include <filesystem>
-#include <fstream>
 #include <initializer_list>
-#include <iterator>
 #include <string>
 
 #include <gmock/gmock.h>
@@ -17,6 +15,7 @@
 #include <core/common/tests/utils/log.hpp>
 
 #include <common/tests/mocks/processspawnermock.hpp>
+#include <common/utils/filesystem.hpp>
 #include <sm/networkmanager/dnsserver.hpp>
 
 using namespace aos;
@@ -51,13 +50,12 @@ protected:
 
     void InitInstance() { ASSERT_TRUE(mInstance.Init(cNetworkID, mTempDir.string(), mSpawner, cFakePID).IsNone()); }
 
-    void WriteHosts(const std::string& content) const { std::ofstream(mTempDir / "addnhosts") << content; }
-
-    std::string ReadHosts() const
+    void WriteHosts(const std::string& content) const
     {
-        std::ifstream file(mTempDir / "addnhosts");
-        return std::string(std::istreambuf_iterator<char>(file), {});
+        ASSERT_TRUE(common::utils::WriteFile(mTempDir / "addnhosts", content).IsNone());
     }
+
+    std::string ReadHosts() const { return common::utils::ReadFile(mTempDir / "addnhosts").mValue; }
 
     DNSAliasesParams MakeParams(const char* ip, std::initializer_list<const char*> aliases) const
     {

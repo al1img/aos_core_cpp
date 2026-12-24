@@ -6,7 +6,6 @@
 
 #include <atomic>
 #include <filesystem>
-#include <fstream>
 #include <future>
 #include <mutex>
 #include <regex>
@@ -34,6 +33,7 @@
 #include <common/cloudprotocol/servicediscovery.hpp>
 #include <common/tests/stubs/storagestub.hpp>
 #include <common/utils/cryptohelper.hpp>
+#include <common/utils/filesystem.hpp>
 #include <common/utils/pkcs11helper.hpp>
 
 #include <cm/communication/communication.hpp>
@@ -143,13 +143,6 @@ std::string CreateCloudMessage(const std::string& txn, const std::string& data)
 std::regex CreateAckRegex(const std::string& txn)
 {
     return std::regex(std::string(cMessageHeader) + R"("txn":")" + txn + R"("\},"data":\{"messageType":"ack"\}\}$)");
-}
-
-std::string ReadFile(const std::string& path)
-{
-    std::ifstream file(path);
-
-    return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
 } // namespace
@@ -2067,7 +2060,7 @@ TEST_F(CMCommunicationTest, CloudMessagesAreLogged)
     err = mCommunication.Stop();
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
 
-    const auto cLog = ReadFile(cLogFile);
+    const auto cLog = common::utils::ReadFile(cLogFile).mValue;
 
     EXPECT_TRUE(std::regex_search(cLog, std::regex(R"(TX: \{"header":.*"messageType":"alerts")"))) << "Log: " << cLog;
     EXPECT_TRUE(std::regex_search(cLog, std::regex(R"(RX: \{"header":.*"txn":"txn-desired-status")")))

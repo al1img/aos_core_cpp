@@ -4,9 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <fstream>
-#include <sstream>
-
 #include <gmock/gmock.h>
 
 #include <openssl/err.h>
@@ -20,6 +17,7 @@
 #include <core/iam/tests/mocks/certloadermock.hpp>
 
 #include <common/utils/cryptohelper.hpp>
+#include <common/utils/filesystem.hpp>
 
 using namespace testing;
 
@@ -41,16 +39,6 @@ constexpr auto cPKCS11Key = "pkcs11:token=aos;object=key;id=%01?module-path=/usr
 Matcher<const String&> StringIs(const std::string& expected)
 {
     return Truly([expected](const String& value) { return expected == value.CStr(); });
-}
-
-std::string ReadFile(const std::string& path)
-{
-    std::ifstream     stream(path);
-    std::stringstream buffer;
-
-    buffer << stream.rdbuf();
-
-    return buffer.str();
 }
 
 } // namespace
@@ -260,14 +248,15 @@ TEST_F(CryptoHelperTest, LoadRootCertsToSSLContext)
     std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)> ctx(SSL_CTX_new(TLS_method()), &SSL_CTX_free);
     ASSERT_NE(ctx, nullptr);
 
-    const auto caPEM = ReadFile(std::string(CERTIFICATES_DIR) + "/ca.pem");
+    const auto caPEM = ReadFile(std::string(CERTIFICATES_DIR) + "/ca.pem").mValue;
     ASSERT_FALSE(caPEM.empty());
 
     auto* store = SSL_CTX_get_cert_store(ctx.get());
 
     const auto before = sk_X509_OBJECT_num(X509_STORE_get0_objects(store));
 
-    auto err = LoadRootCertsToSSLContext(caPEM + ReadFile(std::string(CERTIFICATES_DIR) + "/ca_old.pem"), ctx.get());
+    auto err
+        = LoadRootCertsToSSLContext(caPEM + ReadFile(std::string(CERTIFICATES_DIR) + "/ca_old.pem").mValue, ctx.get());
     ASSERT_TRUE(err.IsNone()) << err.Message();
 
     EXPECT_EQ(sk_X509_OBJECT_num(X509_STORE_get0_objects(store)), before + 2);

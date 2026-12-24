@@ -7,7 +7,6 @@
 #include <climits>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <grp.h>
 #include <map>
 #include <sys/stat.h>
@@ -18,6 +17,8 @@
 
 #include <core/common/tests/utils/log.hpp>
 #include <core/common/tests/utils/utils.hpp>
+
+#include <common/utils/filesystem.hpp>
 
 #include <sm/launcher/runtimes/container/filesystem.hpp>
 
@@ -34,18 +35,6 @@ namespace {
  **********************************************************************************************************************/
 
 constexpr auto cTestDirRoot = "/tmp/test_dir/launcher";
-
-/***********************************************************************************************************************
- * Static
- **********************************************************************************************************************/
-
-void CreateFile(const fs::path& filePath, const std::string& payload)
-{
-    std::ofstream file(filePath);
-
-    file << payload;
-    file.close();
-}
 
 } // namespace
 
@@ -142,10 +131,7 @@ TEST_F(ContainerFileSystemTest, WriteFile)
     auto err = mFileSystem.WriteFile(filePath.string(), "line1\nline2\n");
     EXPECT_EQ(err, ErrorEnum::eNone) << "WriteFile failed: " << tests::utils::ErrorToStr(err);
 
-    std::ifstream file(filePath);
-    std::string   content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "line1\nline2\n");
+    EXPECT_EQ(common::utils::ReadFile(filePath).mValue, "line1\nline2\n");
 }
 
 TEST_F(ContainerFileSystemTest, WriteFileFailsOnMissingDir)
@@ -254,8 +240,8 @@ TEST_F(ContainerFileSystemTest, ClearDir)
 
     fs::create_directories(testDir / "subdir");
 
-    CreateFile(testDir / "file1", "test");
-    CreateFile(testDir / "subdir" / "file2", "test");
+    ASSERT_TRUE(common::utils::WriteFile(testDir / "file1", "test").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(testDir / "subdir" / "file2", "test").IsNone());
 
     auto err = mFileSystem.ClearDir(testDir.string());
     EXPECT_EQ(err, ErrorEnum::eNone) << "ClearDir failed: " << tests::utils::ErrorToStr(err);
@@ -270,8 +256,8 @@ TEST_F(ContainerFileSystemTest, RemoveAll)
 
     fs::create_directories(testDir / "subdir");
 
-    CreateFile(testDir / "file1", "test");
-    CreateFile(testDir / "subdir" / "file2", "test");
+    ASSERT_TRUE(common::utils::WriteFile(testDir / "file1", "test").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(testDir / "subdir" / "file2", "test").IsNone());
 
     auto err = mFileSystem.RemoveAll(testDir.string());
     EXPECT_EQ(err, ErrorEnum::eNone) << "RemoveAll failed: " << tests::utils::ErrorToStr(err);
@@ -288,8 +274,8 @@ TEST_F(ContainerFileSystemTest, ListDir)
     fs::create_directories(testDir / "subdir2");
     fs::create_directories(testDir / "subdir3");
 
-    CreateFile(testDir / "file1", "test");
-    CreateFile(testDir / "file2", "test");
+    ASSERT_TRUE(common::utils::WriteFile(testDir / "file1", "test").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(testDir / "file2", "test").IsNone());
 
     auto [entries, err] = mFileSystem.ListDir(testDir.string());
     EXPECT_TRUE(err.IsNone()) << "ListDir failed: " << tests::utils::ErrorToStr(err);
@@ -313,7 +299,7 @@ TEST_F(ContainerFileSystemTest, CreateHostFSWhiteoutsFailsOnInvalidPath)
     const auto filePath = fs::path(cTestDirRoot) / "file";
 
     fs::create_directories(cTestDirRoot);
-    CreateFile(filePath, "test");
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "test").IsNone());
 
     auto err = mFileSystem.CreateHostFSWhiteouts((filePath / "whiteouts").string(), {});
     EXPECT_TRUE(err.Is(ErrorEnum::eRuntime)) << tests::utils::ErrorToStr(err);
@@ -340,7 +326,7 @@ TEST_F(ContainerFileSystemTest, CreateMountPointsFailsOnInvalidPath)
     const auto filePath = fs::path(cTestDirRoot) / "file";
 
     fs::create_directories(cTestDirRoot);
-    CreateFile(filePath, "test");
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "test").IsNone());
 
     auto err = mFileSystem.CreateMountPoints(filePath.string(), {Mount {"proc", "/proc", "proc"}});
     EXPECT_TRUE(err.Is(ErrorEnum::eRuntime)) << tests::utils::ErrorToStr(err);
@@ -351,7 +337,7 @@ TEST_F(ContainerFileSystemTest, PrepareNetworkDirFailsOnInvalidPath)
     const auto filePath = fs::path(cTestDirRoot) / "file";
 
     fs::create_directories(cTestDirRoot);
-    CreateFile(filePath, "test");
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "test").IsNone());
 
     auto err = mFileSystem.PrepareNetworkDir(filePath.string());
     EXPECT_TRUE(err.Is(ErrorEnum::eRuntime)) << tests::utils::ErrorToStr(err);
@@ -374,7 +360,7 @@ TEST_F(ContainerFileSystemTest, PrepareServiceStorage)
     EXPECT_EQ(sb.st_gid, getgid());
 
     // Existing storage is kept as is.
-    CreateFile(storagePath / "data", "data");
+    ASSERT_TRUE(common::utils::WriteFile(storagePath / "data", "data").IsNone());
 
     err = mFileSystem.PrepareServiceStorage(storagePath.string(), getuid(), getgid());
     ASSERT_TRUE(err.IsNone()) << "PrepareServiceStorage failed: " << tests::utils::ErrorToStr(err);
@@ -387,7 +373,7 @@ TEST_F(ContainerFileSystemTest, PrepareServiceStorageFailsOnInvalidPath)
     const auto filePath = fs::path(cTestDirRoot) / "file";
 
     fs::create_directories(cTestDirRoot);
-    CreateFile(filePath, "test");
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "test").IsNone());
 
     auto err = mFileSystem.PrepareServiceStorage((filePath / "storage").string(), getuid(), getgid());
     EXPECT_TRUE(err.Is(ErrorEnum::eRuntime)) << tests::utils::ErrorToStr(err);
@@ -411,7 +397,7 @@ TEST_F(ContainerFileSystemTest, PrepareServiceState)
     EXPECT_EQ(sb.st_gid, getgid());
 
     // Existing state is kept as is.
-    CreateFile(statePath, "state");
+    ASSERT_TRUE(common::utils::WriteFile(statePath, "state").IsNone());
 
     err = mFileSystem.PrepareServiceState(statePath.string(), getuid(), getgid());
     ASSERT_TRUE(err.IsNone()) << "PrepareServiceState failed: " << tests::utils::ErrorToStr(err);
@@ -424,7 +410,7 @@ TEST_F(ContainerFileSystemTest, PrepareServiceStateFailsOnInvalidPath)
     const auto filePath = fs::path(cTestDirRoot) / "file";
 
     fs::create_directories(cTestDirRoot);
-    CreateFile(filePath, "test");
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "test").IsNone());
 
     auto err = mFileSystem.PrepareServiceState((filePath / "states" / "state.dat").string(), getuid(), getgid());
     EXPECT_TRUE(err.Is(ErrorEnum::eRuntime)) << tests::utils::ErrorToStr(err);
@@ -489,7 +475,7 @@ TEST_F(ContainerFileSystemTest, PopulateHostDevicesFailsOnRegularFile)
     const auto devDir = fs::path(cTestDirRoot) / "dev";
 
     fs::create_directories(devDir);
-    CreateFile(devDir / "file", "not a device");
+    ASSERT_TRUE(common::utils::WriteFile(devDir / "file", "not a device").IsNone());
 
     std::vector<oci::LinuxDevice> devices;
 
@@ -514,7 +500,7 @@ TEST_F(ContainerFileSystemTest, MakeDirAllFailsOnInvalidPath)
     const auto filePath = fs::path(cTestDirRoot) / "file";
 
     fs::create_directories(cTestDirRoot);
-    CreateFile(filePath, "test");
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "test").IsNone());
 
     auto err = mFileSystem.MakeDirAll((filePath / "dir").string());
     EXPECT_TRUE(err.Is(ErrorEnum::eRuntime)) << tests::utils::ErrorToStr(err);

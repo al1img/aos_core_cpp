@@ -21,6 +21,7 @@
 #include <core/common/tools/logger.hpp>
 
 #include <common/utils/exception.hpp>
+#include <common/utils/filesystem.hpp>
 #include <common/utils/retry.hpp>
 
 #include "filesystem.hpp"
@@ -357,15 +358,8 @@ Error FileSystem::PrepareNetworkDir(const std::string& path)
 
 Error FileSystem::WriteFile(const std::string& path, const std::string& content)
 {
-    std::ofstream file(path);
-    if (!file.is_open()) {
-        return AOS_ERROR_WRAP(Error(errno, "can't open file"));
-    }
-
-    file << content;
-
-    if (!file.good()) {
-        return AOS_ERROR_WRAP(Error(ErrorEnum::eRuntime, "can't write file"));
+    if (auto err = common::utils::WriteFile(path, content); !err.IsNone()) {
+        return AOS_ERROR_WRAP(err);
     }
 
     fs::permissions(path, cFilePermissions);

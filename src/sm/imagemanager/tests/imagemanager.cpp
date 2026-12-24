@@ -7,7 +7,6 @@
 #include <sys/stat.h>
 
 #include <filesystem>
-#include <fstream>
 
 #include <Poco/Pipe.h>
 #include <Poco/PipeStream.h>
@@ -48,33 +47,25 @@ void CreateTarGzArchive(const std::filesystem::path& sourceDir, const std::files
     std::filesystem::remove_all(sourceDir);
 }
 
-void CreateFileWithContent(const std::filesystem::path& filePath, const std::string& content)
-{
-    std::ofstream ofs(filePath);
-
-    ofs << content;
-    ofs.close();
-}
-
 void CreateTestLayerContent(const std::filesystem::path& path)
 {
     std::filesystem::create_directories(path);
 
-    CreateFileWithContent(path / "file1.txt", "This is file 1");
-    CreateFileWithContent(path / "file2.txt", "This is file 2");
-    CreateFileWithContent(path / "file3.txt", "This is file 3");
+    ASSERT_TRUE(common::utils::WriteFile(path / "file1.txt", "This is file 1").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(path / "file2.txt", "This is file 2").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(path / "file3.txt", "This is file 3").IsNone());
 
     std::filesystem::create_directory(path / "dir1");
 
-    CreateFileWithContent(path / "dir1" / "file4.txt", "This is file 4 in dir1");
-    CreateFileWithContent(path / "dir1" / "file5.txt", "This is file 5 in dir1");
-    CreateFileWithContent(path / "dir1" / "file6.txt", "This is file 6 in dir1");
+    ASSERT_TRUE(common::utils::WriteFile(path / "dir1" / "file4.txt", "This is file 4 in dir1").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(path / "dir1" / "file5.txt", "This is file 5 in dir1").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(path / "dir1" / "file6.txt", "This is file 6 in dir1").IsNone());
 
     std::filesystem::create_directory(path / "dir2");
 
-    CreateFileWithContent(path / "dir2" / "file7.txt", "This is file 7 in dir2");
-    CreateFileWithContent(path / "dir2" / "file8.txt", "This is file 8 in dir2");
-    CreateFileWithContent(path / "dir2" / "file9.txt", "This is file 9 in dir2");
+    ASSERT_TRUE(common::utils::WriteFile(path / "dir2" / "file7.txt", "This is file 7 in dir2").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(path / "dir2" / "file8.txt", "This is file 8 in dir2").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(path / "dir2" / "file9.txt", "This is file 9 in dir2").IsNone());
 }
 
 } // namespace
@@ -179,8 +170,8 @@ TEST_F(ImageManagerTest, UnpackLayerHandlesOCIWhiteouts)
 
     std::filesystem::create_directories(layerPath / "dir");
 
-    CreateFileWithContent(layerPath / "dir" / "kept.txt", "kept");
-    CreateFileWithContent(layerPath / "dir" / ".wh.removed.txt", "");
+    ASSERT_TRUE(common::utils::WriteFile(layerPath / "dir" / "kept.txt", "kept").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(layerPath / "dir" / ".wh.removed.txt", "").IsNone());
 
     const auto archivePath = std::filesystem::path(cTestDirRoot) / "whiteout.tar.gz";
 
@@ -213,7 +204,7 @@ TEST_F(ImageManagerTest, UnpackLayerHandlesOCIOpaqueWhiteout)
 
     std::filesystem::create_directories(layerPath / "dir");
 
-    CreateFileWithContent(layerPath / "dir" / ".wh..wh..opq", "");
+    ASSERT_TRUE(common::utils::WriteFile(layerPath / "dir" / ".wh..wh..opq", "").IsNone());
 
     const auto archivePath = std::filesystem::path(cTestDirRoot) / "opaque.tar.gz";
 

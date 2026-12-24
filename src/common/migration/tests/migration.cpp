@@ -6,7 +6,6 @@
  */
 
 #include <filesystem>
-#include <fstream>
 #include <vector>
 
 #include <Poco/Data/SQLite/Connector.h>
@@ -14,6 +13,7 @@
 
 #include <common/migration/migration.hpp>
 #include <common/utils/exception.hpp>
+#include <common/utils/filesystem.hpp>
 
 using namespace testing;
 
@@ -44,8 +44,7 @@ protected:
     void WriteMigrationScript(const std::string& scriptName, const std::string& scriptContent,
         const std::string& dirPath = cMergedMigrationDir)
     {
-        std::ofstream file(std::filesystem::path(dirPath) / scriptName);
-        file << scriptContent;
+        ASSERT_TRUE(aos::common::utils::WriteFile(std::filesystem::path(dirPath) / scriptName, scriptContent).IsNone());
     }
 
     void CreateTestTable()

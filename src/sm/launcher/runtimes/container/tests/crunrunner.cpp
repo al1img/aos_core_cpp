@@ -22,6 +22,8 @@
 
 #include <core/common/tests/utils/log.hpp>
 
+#include <common/utils/filesystem.hpp>
+
 #include <sm/launcher/runtimes/container/crunrunner.hpp>
 #include <sm/tests/mocks/systemdconnmock.hpp>
 
@@ -34,25 +36,6 @@ namespace {
 /***********************************************************************************************************************
  * Static
  **********************************************************************************************************************/
-
-void WriteFile(const std::filesystem::path& path, const std::string& content)
-{
-    std::filesystem::create_directories(path.parent_path());
-
-    std::ofstream file(path);
-
-    file << content;
-}
-
-std::string ReadFile(const std::filesystem::path& path)
-{
-    std::ifstream     file(path);
-    std::stringstream content;
-
-    content << file.rdbuf();
-
-    return content.str();
-}
 
 // Starts a shell command in the background and returns its pid.
 pid_t StartBackground(const std::string& command)
@@ -169,8 +152,9 @@ protected:
     // Creates a fake conmon: a shell script that records its arguments and runs the given body.
     void CreateConmon(const std::string& body)
     {
-        WriteFile(mConfig.mConmonExecutable,
-            "#!/bin/sh\necho \"$@\" > " + (mTestDir / "conmon.args").string() + "\n" + body + "\n");
+        ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonExecutable,
+            "#!/bin/sh\necho \"$@\" > " + (mTestDir / "conmon.args").string() + "\n" + body + "\n")
+                        .IsNone());
 
         std::filesystem::permissions(mConfig.mConmonExecutable, std::filesystem::perms::owner_all);
     }
@@ -180,8 +164,12 @@ protected:
     {
         const auto stateDir = std::filesystem::path(mConfig.mCRunStateRoot) / instanceID;
 
-        WriteFile(stateDir / "status", CRunStatus(std::to_string(pid), mConfig.mRuntimeDir + "/" + instanceID));
-        WriteFile(stateDir / "config.json", R"({"ociVersion": "1.0.0"})");
+        std::filesystem::create_directories(stateDir);
+
+        ASSERT_TRUE(common::utils::WriteFile(
+            stateDir / "status", CRunStatus(std::to_string(pid), mConfig.mRuntimeDir + "/" + instanceID))
+                        .IsNone());
+        ASSERT_TRUE(common::utils::WriteFile(stateDir / "config.json", R"({"ociVersion": "1.0.0"})").IsNone());
     }
 
     std::filesystem::path                  mTestDir;
@@ -207,7 +195,7 @@ TEST_F(CRunRunnerTest, StartContainerPassesConmonArgs)
         + "/container.pid --conmon-pidfile " + persistDir + "/conmon.pid --persist-dir " + persistDir
         + " --log-path passthrough --syslog\n";
 
-    EXPECT_EQ(ReadFile(mTestDir / "conmon.args"), expected);
+    EXPECT_EQ(common::utils::ReadFile(mTestDir / "conmon.args").mValue, expected);
 }
 
 TEST_F(CRunRunnerTest, StartContainerClosesInheritedFDs)
@@ -232,7 +220,7 @@ TEST_F(CRunRunnerTest, StartContainerClosesInheritedFDs)
     close(fd);
 
     std::vector<std::string> fds;
-    std::istringstream       content(ReadFile(fdsFile));
+    std::istringstream       content(common::utils::ReadFile(fdsFile).mValue);
 
     for (std::string line; std::getline(content, line);) {
         fds.push_back(line);
@@ -257,7 +245,7 @@ TEST_F(CRunRunnerTest, StartContainerPassesOnlyPathEnv)
     unsetenv("NOTIFY_SOCKET");
 
     std::vector<std::string> vars;
-    std::istringstream       content(ReadFile(envFile));
+    std::istringstream       content(common::utils::ReadFile(envFile).mValue);
 
     for (std::string line; std::getline(content, line);) {
         vars.push_back(line);
@@ -301,7 +289,7 @@ TEST_F(CRunRunnerTest, StartContainerMovesConmonToScopeBeforeReleasingIt)
     EXPECT_FALSE(releasedBeforeMove);
     EXPECT_TRUE(std::filesystem::exists(releasedFile));
 
-    const auto pid = std::stoi(ReadFile(pidFile));
+    const auto pid = std::stoi(common::utils::ReadFile(pidFile).mValue);
 
     EXPECT_EQ(scope.mName, "aos-conmon-instance0-" + std::to_string(pid) + ".scope");
     EXPECT_EQ(scope.mSlice, "test.slice");
@@ -429,7 +417,7 @@ TEST_F(CRunRunnerTest, StartContainerStartsCreatedContainer)
     ProcessKiller killer;
 
     if (!err.IsNone() && std::filesystem::exists(initPIDFile)) {
-        killer.mPID = std::stoi(ReadFile(initPIDFile));
+        killer.mPID = std::stoi(common::utils::ReadFile(initPIDFile).mValue);
     }
 
     ASSERT_TRUE(err.IsNone()) << err.Message();
@@ -479,7 +467,7 @@ TEST_F(CRunRunnerTest, StartContainerAlreadyExists)
 TEST_F(CRunRunnerTest, StartContainerPersistDirFailure)
 {
     // The persist dir can't be created under a regular file.
-    WriteFile(mConfig.mConmonRunDir, "");
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir, "").IsNone());
 
     CreateConmon(R"(echo '{"data": -1}' >&"$_OCI_SYNCPIPE")");
 
@@ -489,7 +477,8 @@ TEST_F(CRunRunnerTest, StartContainerPersistDirFailure)
 
 TEST_F(CRunRunnerTest, GetContainerStatusExitCode)
 {
-    WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "3");
+    std::filesystem::create_directories(mConfig.mConmonRunDir + "/instance0");
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "3").IsNone());
 
     auto [status, err] = mRunner.GetContainerStatus("instance0");
 
@@ -503,8 +492,9 @@ TEST_F(CRunRunnerTest, GetContainerStatusExitCode)
 
 TEST_F(CRunRunnerTest, GetContainerStatusOOMKilled)
 {
-    WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "137");
-    WriteFile(mConfig.mConmonRunDir + "/instance0/oom", "");
+    std::filesystem::create_directories(mConfig.mConmonRunDir + "/instance0");
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "137").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/instance0/oom", "").IsNone());
 
     auto [status, err] = mRunner.GetContainerStatus("instance0");
 
@@ -518,8 +508,9 @@ TEST_F(CRunRunnerTest, GetContainerStatusOOMKilled)
 TEST_F(CRunRunnerTest, GetContainerStatusOOMEventWithoutKill)
 {
     // The container survived the OOM event and exited on its own.
-    WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "1");
-    WriteFile(mConfig.mConmonRunDir + "/instance0/oom", "");
+    std::filesystem::create_directories(mConfig.mConmonRunDir + "/instance0");
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "1").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/instance0/oom", "").IsNone());
 
     auto [status, err] = mRunner.GetContainerStatus("instance0");
 
@@ -544,7 +535,8 @@ TEST_F(CRunRunnerTest, ListContainers)
 {
     WriteCRunState("running", getpid());
     WriteCRunState("exited", GetExitedPID());
-    WriteFile(mConfig.mConmonRunDir + "/exited/exit", "2");
+    std::filesystem::create_directories(mConfig.mConmonRunDir + "/exited");
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/exited/exit", "2").IsNone());
 
     auto [containers, err] = mRunner.ListContainers();
 
@@ -576,7 +568,8 @@ TEST_F(CRunRunnerTest, ListContainersEmptyStateRoot)
 
 TEST_F(CRunRunnerTest, RemoveContainerCleansPersistDir)
 {
-    WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "0");
+    std::filesystem::create_directories(mConfig.mConmonRunDir + "/instance0");
+    ASSERT_TRUE(common::utils::WriteFile(mConfig.mConmonRunDir + "/instance0/exit", "0").IsNone());
 
     // crun treats force deleting an unknown container as success.
     EXPECT_TRUE(mRunner.RemoveContainer("instance0").IsNone());
@@ -594,7 +587,8 @@ TEST_F(CRunRunnerTest, RemoveContainerWaitsForConmon)
     ASSERT_GT(pid, 0);
     ASSERT_TRUE(WaitForCmdlineArg(pid, conmonPIDFile));
 
-    WriteFile(conmonPIDFile, std::to_string(pid));
+    std::filesystem::create_directories(persistDir);
+    ASSERT_TRUE(common::utils::WriteFile(conmonPIDFile, std::to_string(pid)).IsNone());
 
     const auto start = std::chrono::steady_clock::now();
 
@@ -618,7 +612,8 @@ TEST_F(CRunRunnerTest, RemoveContainerKillsHangingConmon)
 
     ASSERT_TRUE(WaitForCmdlineArg(pid, conmonPIDFile));
 
-    WriteFile(conmonPIDFile, std::to_string(pid));
+    std::filesystem::create_directories(persistDir);
+    ASSERT_TRUE(common::utils::WriteFile(conmonPIDFile, std::to_string(pid)).IsNone());
 
     EXPECT_TRUE(mRunner.RemoveContainer("instance0").IsNone());
 
@@ -630,7 +625,8 @@ TEST_F(CRunRunnerTest, RemoveContainerIgnoresExitedConmon)
 {
     const auto persistDir = mConfig.mConmonRunDir + "/instance0";
 
-    WriteFile(persistDir + "/conmon.pid", std::to_string(GetExitedPID()));
+    std::filesystem::create_directories(persistDir);
+    ASSERT_TRUE(common::utils::WriteFile(persistDir + "/conmon.pid", std::to_string(GetExitedPID())).IsNone());
 
     EXPECT_TRUE(mRunner.RemoveContainer("instance0").IsNone());
     EXPECT_FALSE(std::filesystem::exists(persistDir));
@@ -646,7 +642,8 @@ TEST_F(CRunRunnerTest, RemoveContainerIgnoresReusedConmonPID)
 
     const ProcessKiller killer {pid};
 
-    WriteFile(persistDir + "/conmon.pid", std::to_string(pid));
+    std::filesystem::create_directories(persistDir);
+    ASSERT_TRUE(common::utils::WriteFile(persistDir + "/conmon.pid", std::to_string(pid)).IsNone());
 
     const auto start = std::chrono::steady_clock::now();
 

@@ -6,7 +6,6 @@
  */
 
 #include <filesystem>
-#include <fstream>
 
 #include <Poco/JSON/Object.h>
 #include <Poco/JSON/Parser.h>
@@ -14,24 +13,11 @@
 
 #include <core/common/tests/utils/log.hpp>
 
+#include <common/utils/filesystem.hpp>
+
 #include <mp/config/config.hpp>
 
 namespace aos::mp::config {
-
-namespace {
-
-/***********************************************************************************************************************
- * Test utils
- **********************************************************************************************************************/
-
-void CreateTempConfigFile(const std::string& filename, const std::string& content)
-{
-    std::ofstream ofs(filename, std::ios::binary);
-    ofs.write(content.c_str(), content.size());
-    ofs.close();
-}
-
-} // namespace
 
 /***********************************************************************************************************************
  * Suite
@@ -75,7 +61,7 @@ protected:
             }
         })";
 
-        CreateTempConfigFile(tempConfigFile, content);
+        ASSERT_TRUE(aos::common::utils::WriteFile(tempConfigFile, content).IsNone());
     }
 
     void TearDown() override { std::filesystem::remove(tempConfigFile); }

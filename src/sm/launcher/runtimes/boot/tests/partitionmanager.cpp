@@ -6,14 +6,14 @@
 
 #include <chrono>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 
 #include <gtest/gtest.h>
 
 #include <core/common/tests/utils/log.hpp>
 #include <core/common/tests/utils/utils.hpp>
+
+#include <common/utils/filesystem.hpp>
 
 #include <sm/launcher/runtimes/boot/partitionmanager.hpp>
 
@@ -28,24 +28,6 @@ namespace {
  **********************************************************************************************************************/
 
 const auto cTestDir = std::filesystem::absolute("testPartitionManager");
-
-/***********************************************************************************************************************
- * Static
- **********************************************************************************************************************/
-
-void WriteFile(const std::filesystem::path& path, const std::string& content)
-{
-    std::ofstream file(path, std::ios::binary);
-
-    file << content;
-}
-
-std::string ReadFile(const std::filesystem::path& path)
-{
-    std::ifstream file(path, std::ios::binary);
-
-    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
 
 } // namespace
 
@@ -91,7 +73,7 @@ TEST_F(PartitionManagerTest, GetPartInfoFailsForDeviceWithoutFileSystem)
 {
     const auto device = cTestDir / "empty.img";
 
-    WriteFile(device, std::string(64 * 1024, '\0'));
+    ASSERT_TRUE(common::utils::WriteFile(device, std::string(64 * 1024, '\0')).IsNone());
 
     PartInfo partInfo;
 
@@ -116,7 +98,7 @@ TEST_F(PartitionManagerTest, GetPartInfoFailsForRegularFileWithFileSystem)
     content[1024 + 76] = 1; // s_rev_level
     content[1024 + 88] = static_cast<char>(128); // s_inode_size
 
-    WriteFile(device, content);
+    ASSERT_TRUE(common::utils::WriteFile(device, content).IsNone());
 
     PartInfo partInfo;
 
@@ -158,25 +140,25 @@ TEST_F(PartitionManagerTest, CopyDevice)
     const auto src = cTestDir / "src.img";
     const auto dst = cTestDir / "dst.img";
 
-    WriteFile(src, "source device content");
-    WriteFile(dst, "stale destination content which is longer");
+    ASSERT_TRUE(common::utils::WriteFile(src, "source device content").IsNone());
+    ASSERT_TRUE(common::utils::WriteFile(dst, "stale destination content which is longer").IsNone());
 
     auto err = mPartitionManager.CopyDevice(src.string(), dst.string());
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
 
-    EXPECT_EQ(ReadFile(dst), ReadFile(src));
+    EXPECT_EQ(common::utils::ReadFile(dst).mValue, common::utils::ReadFile(src).mValue);
 }
 
 TEST_F(PartitionManagerTest, CopyDeviceToItselfDoesNothing)
 {
     const auto src = cTestDir / "src.img";
 
-    WriteFile(src, "source device content");
+    ASSERT_TRUE(common::utils::WriteFile(src, "source device content").IsNone());
 
     auto err = mPartitionManager.CopyDevice(src.string(), src.string());
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
 
-    EXPECT_EQ(ReadFile(src), "source device content");
+    EXPECT_EQ(common::utils::ReadFile(src).mValue, "source device content");
 }
 
 TEST_F(PartitionManagerTest, CopyDeviceFailsForMissingSource)
@@ -192,12 +174,12 @@ TEST_F(PartitionManagerTest, InstallImage)
     const auto image  = cTestDir / "boot.img";
     const auto device = cTestDir / "device";
 
-    WriteFile(image, "boot image content");
+    ASSERT_TRUE(common::utils::WriteFile(image, "boot image content").IsNone());
 
     auto err = mPartitionManager.InstallImage(image.string(), device.string());
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
 
-    EXPECT_EQ(ReadFile(device), "boot image content");
+    EXPECT_EQ(common::utils::ReadFile(device).mValue, "boot image content");
 }
 
 TEST_F(PartitionManagerTest, InstallImageFailsForMissingImage)

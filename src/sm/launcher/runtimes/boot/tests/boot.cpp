@@ -260,17 +260,10 @@ protected:
             .WillRepeatedly(DoAll(SetArgReferee<0>(mNodeInfo), Return(ErrorEnum::eNone)));
     }
 
-    void WriteFile(const std::filesystem::path& path, const std::string& content)
-    {
-        std::ofstream file(path);
-
-        file << content;
-    }
-
     // Installed instance on the first partition is stored: the version is not read from the partition.
     void WriteInstalled(size_t partitionIndex = 0)
     {
-        WriteFile(cInstalledInstance,
+        ASSERT_TRUE(common::utils::WriteFile(cInstalledInstance,
             R"({
             "itemId": "boot",
             "subjectId": "nodeType",
@@ -281,12 +274,13 @@ protected:
             "partitionIndex": )"
                 + std::to_string(partitionIndex) + R"(,
             "persistent": true
-        })");
+        })")
+                        .IsNone());
     }
 
     void WritePending(const std::string& state, size_t partitionIndex)
     {
-        WriteFile(cPendingInstance,
+        ASSERT_TRUE(common::utils::WriteFile(cPendingInstance,
             R"({
             "itemId": "updateItem1",
             "subjectId": "updateSubject1",
@@ -296,7 +290,8 @@ protected:
                 + state + R"(",
             "version": "1.0.1",
             "partitionIndex": )"
-                + std::to_string(partitionIndex) + "}");
+                + std::to_string(partitionIndex) + "}")
+                        .IsNone());
     }
 
     void ExpectBootState(size_t current = 0, size_t main = 0)
@@ -312,11 +307,12 @@ protected:
         EXPECT_CALL(*mPartitionManager, GetPartInfo(cPartition1.string(), _))
             .WillOnce(DoAll(SetArgReferee<1>(mBootAPartition), Return(ErrorEnum::eNone)));
         EXPECT_CALL(*mPartitionManager, Mount(mBootAPartition, cBootPartitionMountDir.string(), _))
-            .WillOnce(Invoke([this, versionFileContent](const PartInfo&, const std::string&, int) {
+            .WillOnce(Invoke([versionFileContent](const PartInfo&, const std::string&, int) {
                 std::filesystem::create_directory(cBootPartitionMountDir);
 
                 if (!versionFileContent.empty()) {
-                    WriteFile(cBootPartitionMountDir / "version.txt", versionFileContent);
+                    EXPECT_TRUE(
+                        common::utils::WriteFile(cBootPartitionMountDir / "version.txt", versionFileContent).IsNone());
                 }
 
                 return ErrorEnum::eNone;
@@ -395,7 +391,7 @@ protected:
                 if (createArchive) {
                     CreateUpdateImageArchive(cPartition2);
                 } else {
-                    WriteFile(cUpdateImageArchivePath, "not a gzip archive");
+                    EXPECT_TRUE(common::utils::WriteFile(cUpdateImageArchivePath, "not a gzip archive").IsNone());
                 }
 
                 path = cUpdateImageArchivePath.c_str();
@@ -911,7 +907,7 @@ TEST_F(BootRuntimeTest, StartFailsIfMountDirCantBeCreated)
     ExpectBootState();
 
     // Working directory is placed inside a regular file.
-    WriteFile(cTestDir / "file", "");
+    ASSERT_TRUE(common::utils::WriteFile(cTestDir / "file", "").IsNone());
     mConfig.mConfig->set("workingDir", (cTestDir / "file" / "workdir").string());
 
     InitRuntimeAndExpectOK();
@@ -989,9 +985,9 @@ TEST_F(BootRuntimeTest, StartSucceedsIfUnmountFails)
 
     EXPECT_CALL(*mPartitionManager, GetPartInfo(cPartition1.string(), _))
         .WillOnce(DoAll(SetArgReferee<1>(mBootAPartition), Return(ErrorEnum::eNone)));
-    EXPECT_CALL(*mPartitionManager, Mount).WillOnce(Invoke([this](const PartInfo&, const std::string&, int) {
+    EXPECT_CALL(*mPartitionManager, Mount).WillOnce(Invoke([](const PartInfo&, const std::string&, int) {
         std::filesystem::create_directory(cBootPartitionMountDir);
-        WriteFile(cBootPartitionMountDir / "version.txt", "VERSION=\"2.0.0\"\n");
+        EXPECT_TRUE(common::utils::WriteFile(cBootPartitionMountDir / "version.txt", "VERSION=\"2.0.0\"\n").IsNone());
 
         return ErrorEnum::eNone;
     }));
@@ -1014,9 +1010,9 @@ TEST_F(BootRuntimeTest, StartFailsIfInstalledDataCantBeStored)
 
     EXPECT_CALL(*mPartitionManager, GetPartInfo(cPartition1.string(), _))
         .WillOnce(DoAll(SetArgReferee<1>(mBootAPartition), Return(ErrorEnum::eNone)));
-    EXPECT_CALL(*mPartitionManager, Mount).WillOnce(Invoke([this](const PartInfo&, const std::string&, int) {
+    EXPECT_CALL(*mPartitionManager, Mount).WillOnce(Invoke([](const PartInfo&, const std::string&, int) {
         std::filesystem::create_directory(cBootPartitionMountDir);
-        WriteFile(cBootPartitionMountDir / "version.txt", "VERSION=\"2.0.0\"\n");
+        EXPECT_TRUE(common::utils::WriteFile(cBootPartitionMountDir / "version.txt", "VERSION=\"2.0.0\"\n").IsNone());
 
         // Installed data can't be written to a directory.
         std::filesystem::create_directory(cInstalledInstance);
@@ -1036,7 +1032,7 @@ TEST_F(BootRuntimeTest, StartFailsOnInvalidInstalledData)
     ExpectBootState();
 
     for (const auto& content : {"not a json", R"({"itemId": "boot"})"}) {
-        WriteFile(cInstalledInstance, content);
+        ASSERT_TRUE(common::utils::WriteFile(cInstalledInstance, content).IsNone());
 
         InitRuntimeAndExpectOK();
 
@@ -1048,7 +1044,7 @@ TEST_F(BootRuntimeTest, StartFailsOnInvalidInstalledData)
 TEST_F(BootRuntimeTest, StartFailsOnInvalidPendingData)
 {
     WriteInstalled();
-    WriteFile(cPendingInstance, "not a json");
+    ASSERT_TRUE(common::utils::WriteFile(cPendingInstance, "not a json").IsNone());
     ExpectBootState();
 
     InitRuntimeAndExpectOK();
@@ -1400,7 +1396,7 @@ TEST_F(BootRuntimeTest, StartInstanceFailsIfImagesDirCantBeCleared)
     StartRuntimeWithInstalled();
 
     // Regular file instead of the images directory.
-    WriteFile(cBootRuntimeWorkingDir / "images", "");
+    ASSERT_TRUE(common::utils::WriteFile(cBootRuntimeWorkingDir / "images", "").IsNone());
 
     ExpectManifestBlob();
     ExpectManifest();

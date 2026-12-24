@@ -12,6 +12,8 @@
 #include <core/common/tests/utils/log.hpp>
 #include <core/common/tests/utils/utils.hpp>
 
+#include <common/utils/filesystem.hpp>
+
 #include <sm/database/database.hpp>
 
 using namespace testing;
@@ -125,13 +127,6 @@ int GetSchemaVersion(const std::string& dbPath)
         Poco::Data::Keywords::now;
 
     return version;
-}
-
-std::string ReadFile(const std::filesystem::path& path)
-{
-    std::ifstream file(path);
-
-    return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 }
 
 void ExecSQL(const std::string& dbPath, const std::string& sql)
@@ -1192,7 +1187,9 @@ TEST_F(DatabaseTest, MigratesPreinstalledColumnsToPersistent)
     {
         Poco::Data::Session session("SQLite", dbPath);
 
-        session << ReadFile(std::filesystem::path(mMigrationConfig.mMigrationPath) / "9_update.down.sql"),
+        session << aos::common::utils::ReadFile(
+            std::filesystem::path(mMigrationConfig.mMigrationPath) / "9_update.down.sql")
+                       .mValue,
             Poco::Data::Keywords::now;
     }
 
