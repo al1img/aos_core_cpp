@@ -31,6 +31,11 @@ void AosCore::Init(const std::string& configFile)
     err = config::ParseConfig(configFile.empty() ? cDefaultConfigFile : configFile, mConfig);
     AOS_ERROR_CHECK_AND_THROW(err, "can't parse config");
 
+    // Load runtime plugins. It may execute the process again and should be done before initializing other modules.
+
+    err = mRuntimes.Load(mConfig.mLauncher);
+    AOS_ERROR_CHECK_AND_THROW(err, "can't load runtime plugins");
+
     // Initialize crypto provider
 
     err = mCryptoProvider.Init(mAllocator);

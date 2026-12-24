@@ -124,7 +124,10 @@ TEST_F(RuntimesTest, InitRuntimes)
     EXPECT_CALL(mCurrentNodeInfoProviderMock, GetCurrentNodeInfo(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>(*nodeInfo), Return(ErrorEnum::eNone)));
 
-    auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
+    auto err = runtimes.Load(config);
+    ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
+
+    err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
         mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
         mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
@@ -174,7 +177,10 @@ TEST_F(RuntimesTest, PluginLogsToApplication)
     EXPECT_CALL(mCurrentNodeInfoProviderMock, GetCurrentNodeInfo(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>(*nodeInfo), Return(ErrorEnum::eNone)));
 
-    auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
+    auto err = runtimes.Load(config);
+    ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
+
+    err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
         mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
         mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
 
@@ -184,7 +190,7 @@ TEST_F(RuntimesTest, PluginLogsToApplication)
     EXPECT_THAT(sModules, Contains("rootfs"));
 }
 
-TEST_F(RuntimesTest, InitFailsOnInvalidPlugin)
+TEST_F(RuntimesTest, LoadFailsOnInvalidPlugin)
 {
     // Not existing library and library that is not a runtime plugin.
     for (const auto& plugin : {"/unknown/plugin.so", "libc.so.6"}) {
@@ -194,11 +200,23 @@ TEST_F(RuntimesTest, InitFailsOnInvalidPlugin)
         config.mRuntimes.emplace_back(
             RuntimeConfig {plugin, "unknown", false, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
 
-        auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
-            mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
-            mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
+        auto err = runtimes.Load(config);
         EXPECT_TRUE(err.Is(ErrorEnum::eNotSupported)) << plugin << ": " << tests::utils::ErrorToStr(err);
     }
+}
+
+TEST_F(RuntimesTest, InitFailsOnNotLoadedPlugin)
+{
+    Runtimes runtimes;
+    Config   config;
+
+    config.mRuntimes.emplace_back(
+        RuntimeConfig {GetPluginPath("rootfs"), "rootfs", true, cTestDirRoot, Poco::makeShared<Poco::JSON::Object>()});
+
+    auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
+        mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
+        mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
+    EXPECT_TRUE(err.Is(ErrorEnum::eNotFound)) << tests::utils::ErrorToStr(err);
 }
 
 TEST_F(RuntimesTest, InitFailsOnRuntimeInitError)
@@ -208,6 +226,9 @@ TEST_F(RuntimesTest, InitFailsOnRuntimeInitError)
         Config   config;
 
         config.mRuntimes.push_back(runtimeConfig);
+
+        auto err = runtimes.Load(config);
+        EXPECT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
 
         return runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
             mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
@@ -253,7 +274,10 @@ TEST_F(RuntimesTest, GetRuntimesFailsOnSmallArray)
     EXPECT_CALL(mCurrentNodeInfoProviderMock, GetCurrentNodeInfo(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>(*nodeInfo), Return(ErrorEnum::eNone)));
 
-    auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
+    auto err = runtimes.Load(config);
+    ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
+
+    err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
         mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
         mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
@@ -284,7 +308,10 @@ TEST_F(RuntimesTest, GetInstanceIDProviderWithoutContainerRuntime)
     EXPECT_CALL(mCurrentNodeInfoProviderMock, GetCurrentNodeInfo(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>(*nodeInfo), Return(ErrorEnum::eNone)));
 
-    auto err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
+    auto err = runtimes.Load(config);
+    ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
+
+    err = runtimes.Init(config, mCurrentNodeInfoProviderMock, mItemInfoProviderMock, mNetworkManagerMock,
         mPermHandlerMock, mResourceInfoProviderMock, mOCISpecMock, mInstanceStatusReceiverMock, mSystemdConnMock,
         mInstanceIDProviderMock, mRuntimeStorageMock, mFileInfoProviderMock);
     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);

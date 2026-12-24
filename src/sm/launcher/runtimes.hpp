@@ -8,6 +8,8 @@
 #define AOS_SM_LAUNCHER_RUNTIMES_HPP_
 
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <core/common/iamclient/itf/currentnodeinfoprovider.hpp>
@@ -21,6 +23,7 @@
 #include <core/sm/networkmanager/itf/networkmanager.hpp>
 #include <core/sm/resourcemanager/itf/resourceinfoprovider.hpp>
 
+#include <sm/launcher/runtimes/itf/plugin.hpp>
 #include <sm/launcher/runtimes/itf/storage.hpp>
 #include <sm/logprovider/itf/instanceidprovider.hpp>
 #include <sm/utils/itf/systemdconn.hpp>
@@ -35,7 +38,16 @@ namespace aos::sm::launcher {
 class Runtimes {
 public:
     /**
-     * Initializes runtimes.
+     * Loads runtime plugins. Should be called before initializing other modules: loading of libcrun, used by
+     * the container runtime, executes the current process again.
+     *
+     * @param config runtime config.
+     * @return Error.
+     */
+    Error Load(const Config& config);
+
+    /**
+     * Initializes runtimes. Runtime plugins should be loaded before.
      *
      * @param config runtime config.
      * @param currentNodeInfoProvider current node info provider.
@@ -74,7 +86,13 @@ public:
     logprovider::InstanceIDProviderItf* GetInstanceIDProvider() const;
 
 private:
-    std::vector<std::unique_ptr<RuntimeItf>> mRuntimes;
+    using CreateRuntimeFunc = decltype(&AosCreateRuntime);
+
+    Error CreateRuntime(
+        const RuntimeConfig& config, PluginContextItf& context, std::unique_ptr<RuntimeItf>& runtime) const;
+
+    std::unordered_map<std::string, CreateRuntimeFunc> mPlugins;
+    std::vector<std::unique_ptr<RuntimeItf>>           mRuntimes;
 };
 
 } // namespace aos::sm::launcher
