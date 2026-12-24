@@ -7,7 +7,6 @@
 #include <chrono>
 #include <csignal>
 #include <filesystem>
-#include <fstream>
 #include <future>
 #include <string>
 #include <thread>
@@ -22,6 +21,7 @@
 #include <core/common/types/common.hpp>
 
 #include <common/tests/mocks/processspawnermock.hpp>
+#include <common/utils/filesystem.hpp>
 #include <sm/networkmanager/dnsname.hpp>
 
 using namespace aos;
@@ -88,7 +88,7 @@ protected:
     void WritePidFile(const std::filesystem::path& dir, Poco::Process::PID pid) const
     {
         std::filesystem::create_directories(dir);
-        std::ofstream(dir / "pidfile") << pid;
+        ASSERT_TRUE(common::utils::WriteFile(dir / "pidfile", std::to_string(pid)).IsNone());
     }
 
     std::filesystem::path          mRoot;
@@ -432,14 +432,14 @@ TEST_F(DNSNameTest, RemoveOrphansWipesDirEvenIfKillFails)
 TEST_F(DNSNameTest, RemoveOrphansIgnoresInvalidPidFilesAndRegularFiles)
 {
     std::filesystem::create_directories(mRoot / "empty");
-    std::ofstream(mRoot / "empty" / "pidfile") << "\n";
+    ASSERT_TRUE(common::utils::WriteFile(mRoot / "empty" / "pidfile", "\n").IsNone());
 
     std::filesystem::create_directories(mRoot / "garbage");
-    std::ofstream(mRoot / "garbage" / "pidfile") << "not-a-pid\n";
+    ASSERT_TRUE(common::utils::WriteFile(mRoot / "garbage" / "pidfile", "not-a-pid\n").IsNone());
 
     std::filesystem::create_directories(mRoot / "nopid");
 
-    std::ofstream(mRoot / "regular-file") << "data";
+    ASSERT_TRUE(common::utils::WriteFile(mRoot / "regular-file", "data").IsNone());
 
     // StrictMock asserts nothing is killed.
     StaticArray<StaticString<cIDLen>, cMaxNumOwners> known;
@@ -455,7 +455,7 @@ TEST_F(DNSNameTest, RemoveOrphansIgnoresInvalidPidFilesAndRegularFiles)
 TEST_F(DNSNameTest, RemoveOrphansToleratesUnreadableStoragePath)
 {
     // The storage path is a regular file, so it can not be iterated.
-    std::ofstream(mRoot) << "data";
+    ASSERT_TRUE(common::utils::WriteFile(mRoot, "data").IsNone());
 
     StaticArray<StaticString<cIDLen>, cMaxNumOwners> known;
 
@@ -464,7 +464,7 @@ TEST_F(DNSNameTest, RemoveOrphansToleratesUnreadableStoragePath)
 
 TEST_F(DNSNameTest, CreateServerFailsIfStorageDirCannotBeCreated)
 {
-    std::ofstream(mRoot) << "data";
+    ASSERT_TRUE(common::utils::WriteFile(mRoot, "data").IsNone());
 
     auto [handle, err] = mName.CreateServer("net1", MakeParams());
 

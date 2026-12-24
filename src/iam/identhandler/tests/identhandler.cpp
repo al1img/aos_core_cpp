@@ -5,7 +5,6 @@
  */
 
 #include <filesystem>
-#include <fstream>
 
 #include <Poco/JSON/Object.h>
 #include <gmock/gmock.h>
@@ -16,6 +15,7 @@
 #include <core/iam/identhandler/identmodules/fileidentifier/fileidentifier.hpp>
 
 #include <common/utils/exception.hpp>
+#include <common/utils/filesystem.hpp>
 #include <iam/identhandler/identhandler.hpp>
 #include <iam/identhandler/visidentifier/visidentifier.hpp>
 
@@ -55,11 +55,9 @@ config::IdentifierConfig CreateFileIdentifierConfig()
 
     auto params = Poco::makeShared<Poco::JSON::Object>();
 
-    if (std::ofstream f(cFileIdentifierRoot / "unitModelPath"); f.is_open()) {
-        f << "unitModel;1.0.0";
+    EXPECT_TRUE(common::utils::WriteFile(cFileIdentifierRoot / "unitModelPath", "unitModel;1.0.0").IsNone());
 
-        params->set("unitModelPath", (cFileIdentifierRoot / "unitModelPath").string());
-    }
+    params->set("unitModelPath", (cFileIdentifierRoot / "unitModelPath").string());
 
     params->set("subjectsPath", (cFileIdentifierRoot / "subjectsPath").string());
 

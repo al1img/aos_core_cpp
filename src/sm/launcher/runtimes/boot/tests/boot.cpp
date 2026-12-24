@@ -7,7 +7,6 @@
 #include <atomic>
 #include <cerrno>
 #include <filesystem>
-#include <fstream>
 #include <future>
 #include <sstream>
 #include <string>
@@ -176,32 +175,20 @@ protected:
         {
             std::filesystem::create_directory(cPartition1);
 
-            std::ofstream file(cPartition1 / "version.txt");
-            file << R"(VERSION="1.0.0")" << std::endl;
+            ASSERT_TRUE(common::utils::WriteFile(cPartition1 / "version.txt", "VERSION=\"1.0.0\"\n").IsNone());
         }
 
         {
             std::filesystem::create_directory(cPartition2);
 
-            std::ofstream file(cPartition2 / "version.txt");
-            file << R"(VERSION="1.0.1")" << std::endl;
+            ASSERT_TRUE(common::utils::WriteFile(cPartition2 / "version.txt", "VERSION=\"1.0.1\"\n").IsNone());
         }
     }
 
     void CheckVersionFileContent(const std::filesystem::path& partitionPath, const std::string& expectedVersion)
     {
-        std::string version;
-
-        {
-            std::ifstream versionFile(partitionPath / "version.txt");
-            ASSERT_TRUE(versionFile.is_open()) << "Can't open version file";
-
-            std::string line;
-            std::getline(versionFile, line);
-            version = line;
-        }
-
-        EXPECT_EQ(version, R"(VERSION=")" + expectedVersion + R"(")");
+        EXPECT_EQ(
+            common::utils::ReadFile(partitionPath / "version.txt").mValue, "VERSION=\"" + expectedVersion + "\"\n");
     }
 
     void CreateUpdateImageArchive(const std::filesystem::path& partitionPath)
@@ -224,8 +211,7 @@ protected:
             .WillOnce(Invoke([content](const PartInfo&, const std::string&, int) {
                 std::filesystem::create_directory(cBootPartitionMountDir);
 
-                std::ofstream file(cBootPartitionMountDir / "version.txt");
-                file << content << std::endl;
+                EXPECT_TRUE(common::utils::WriteFile(cBootPartitionMountDir / "version.txt", content + "\n").IsNone());
 
                 return ErrorEnum::eNone;
             }));
@@ -521,14 +507,7 @@ TEST_F(BootRuntimeTest, InstalledStatusIsSentOnStart)
         "partitionIndex": 0
     })";
 
-    {
-        std::ofstream file(cInstalledInstance);
-        if (!file.is_open()) {
-            FAIL() << "Failed to create installed instance file";
-        }
-
-        file << cInstalled;
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cInstalledInstance, cInstalled).IsNone());
 
     EXPECT_CALL(*mMockBootController, GetCurrentBoot).WillOnce(Return(0u));
     EXPECT_CALL(*mMockBootController, GetMainBoot).WillOnce(Return(0u));
@@ -583,15 +562,9 @@ TEST_F(BootRuntimeTest, UpdateSucceededOnStart)
         "partitionIndex": 1
     })";
 
-    {
-        std::ofstream file(cInstalledInstance);
-        file << cInstalled;
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cInstalledInstance, cInstalled).IsNone());
 
-    {
-        std::ofstream file(cPendingInstance);
-        file << cPending;
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cPendingInstance, cPending).IsNone());
 
     EXPECT_CALL(*mMockBootController, GetCurrentBoot).WillOnce(Return(1u));
     EXPECT_CALL(*mMockBootController, GetMainBoot).WillOnce(Return(1u));
@@ -665,15 +638,9 @@ TEST_F(BootRuntimeTest, UpdateFailedOnStart)
         "partitionIndex": 1
     })";
 
-    {
-        std::ofstream file(cInstalledInstance);
-        file << cInstalled;
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cInstalledInstance, cInstalled).IsNone());
 
-    {
-        std::ofstream file(cPendingInstance);
-        file << cPending;
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cPendingInstance, cPending).IsNone());
 
     EXPECT_CALL(*mMockBootController, GetCurrentBoot).WillOnce(Return(0u));
     EXPECT_CALL(*mMockBootController, GetMainBoot).WillOnce(Return(1u));

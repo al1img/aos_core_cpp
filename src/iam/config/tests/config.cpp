@@ -5,10 +5,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <fstream>
-
 #include <Poco/JSON/Object.h>
 #include <gtest/gtest.h>
+
+#include <common/utils/filesystem.hpp>
 
 #include <iam/config/config.hpp>
 
@@ -24,8 +24,7 @@ class ConfigTest : public Test {
 public:
     ConfigTest()
     {
-        std::ofstream file(mFileName);
-        file << R"({
+        EXPECT_TRUE(common::utils::WriteFile(mFileName, R"({
             "NodeInfo": {
                 "CPUInfoPath": "/proc/cpuinfo",
                 "MemInfoPath": "/proc/meminfo",
@@ -130,7 +129,8 @@ public:
                     "HWIDPath": "test-hw-id-path"
                 }
             }
-        })";
+        })")
+                        .IsNone());
     }
 
     ~ConfigTest()
@@ -140,11 +140,7 @@ public:
     }
 
 protected:
-    void WriteConfig(const std::string& content)
-    {
-        std::ofstream file(mFileName, std::ios::trunc);
-        file << content;
-    }
+    void WriteConfig(const std::string& content) { ASSERT_TRUE(common::utils::WriteFile(mFileName, content).IsNone()); }
 
     // Writes a config containing the mandatory sections plus the given extra top level JSON members.
     void WriteMinimalConfig(const std::string& extra = "")
@@ -267,16 +263,15 @@ TEST_F(ConfigTest, ParseConfig)
 
 TEST_F(ConfigTest, ParseConfigWithoutEnablePermissionsHandler)
 {
-    std::ofstream file(mFileName);
-    file << R"({
+    ASSERT_TRUE(common::utils::WriteFile(mFileName, R"({
         "NodeInfo": {},
         "WorkingDir": "/var/aos/iamanager",
         "Migration": {
             "MigrationPath": "/usr/share/aos/iam/migration",
             "MergedMigrationPath": "/var/aos/workdirs/iam/migration"
         }
-    })";
-    file.close();
+    })")
+                    .IsNone());
 
     auto [config, err] = ParseConfig(mFileName);
 
@@ -288,8 +283,7 @@ TEST_F(ConfigTest, ParseConfigWithoutEnablePermissionsHandler)
 
 TEST_F(ConfigTest, ParseConfigWithPermissionsHandlerDisabled)
 {
-    std::ofstream file(mFileName);
-    file << R"({
+    ASSERT_TRUE(common::utils::WriteFile(mFileName, R"({
         "NodeInfo": {},
         "EnablePermissionsHandler": false,
         "WorkingDir": "/var/aos/iamanager",
@@ -297,8 +291,8 @@ TEST_F(ConfigTest, ParseConfigWithPermissionsHandlerDisabled)
             "MigrationPath": "/usr/share/aos/iam/migration",
             "MergedMigrationPath": "/var/aos/workdirs/iam/migration"
         }
-    })";
-    file.close();
+    })")
+                    .IsNone());
 
     auto [config, err] = ParseConfig(mFileName);
 
@@ -438,10 +432,7 @@ TEST_F(ConfigTest, ParseConfigNodeReconnectInterval)
 
 TEST_F(ConfigTest, ParseConfigReadsUserPINFromModuleParams)
 {
-    {
-        std::ofstream pinFile(mPinFileName, std::ios::trunc);
-        pinFile << "1234";
-    }
+    ASSERT_TRUE(common::utils::WriteFile(mPinFileName, "1234").IsNone());
 
     WriteMinimalConfig(R"("NodeInfo": {}, "CertModules": [
         {"ID": "id1", "Params": {"UserPinPath": "config_test_pin"}},

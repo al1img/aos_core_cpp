@@ -8,7 +8,6 @@
 #include <cerrno>
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <future>
 #include <sstream>
 #include <stdexcept>
@@ -265,7 +264,7 @@ protected:
         Poco::Net::ServerSocket socket(0);
         mPort = socket.address().port();
         std::filesystem::create_directory("download");
-        std::ofstream("download/test.txt") << "secure content";
+        ASSERT_TRUE(common::utils::WriteFile("download/test.txt", "secure content").IsNone());
     }
 
     void TearDown() override
@@ -581,10 +580,7 @@ TEST_F(FileserverRotationTest, StopInterruptsCertificateRetryDelay)
 TEST_F(FileRequestHandlerTest, DownloadFileSuccess)
 {
     std::string testContent = "This is a test file content for download";
-    {
-        std::ofstream testFile("download/test_file.txt");
-        testFile << testContent;
-    }
+    ASSERT_TRUE(common::utils::WriteFile("download/test_file.txt", testContent).IsNone());
 
     Poco::Net::HTTPClientSession session("localhost", mPort);
     Poco::Net::HTTPRequest       request(Poco::Net::HTTPRequest::HTTP_GET, "/test_file.txt");
@@ -620,15 +616,9 @@ TEST_F(FileRequestHandlerTest, DownloadFileNotFound)
 
 TEST_F(FileRequestHandlerTest, DownloadFileWithDifferentMimeTypes)
 {
-    {
-        std::ofstream htmlFile("download/test.html");
-        htmlFile << "<html><body>Test</body></html>";
-    }
+    ASSERT_TRUE(common::utils::WriteFile("download/test.html", "<html><body>Test</body></html>").IsNone());
 
-    {
-        std::ofstream jsonFile("download/test.json");
-        jsonFile << "{\"test\": \"value\"}";
-    }
+    ASSERT_TRUE(common::utils::WriteFile("download/test.json", "{\"test\": \"value\"}").IsNone());
 
     // Test HTML file
     {

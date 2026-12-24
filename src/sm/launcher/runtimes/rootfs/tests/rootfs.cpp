@@ -157,9 +157,7 @@ const auto cUpdateRootfsFile         = cTestDir / "rootfs.1.0.1.gz";
 
 void CreateGZIP(const String& path)
 {
-    if (std::ofstream f(cUncompressedTestFile); f.is_open()) {
-        f << "This is a test file for gzip compression.";
-    } else {
+    if (!common::utils::WriteFile(cUncompressedTestFile, "This is a test file for gzip compression.").IsNone()) {
         throw std::runtime_error("Failed to create temporary test file");
     }
 

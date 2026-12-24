@@ -5,13 +5,14 @@
  */
 
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <sstream>
 
 #include <Poco/JSON/Object.h>
 
 #include <gtest/gtest.h>
+
+#include <common/utils/filesystem.hpp>
 
 #include <cm/config/config.hpp>
 
@@ -84,13 +85,9 @@ class CMConfigTest : public Test {
 public:
     void SetUp() override
     {
-        if (std::ofstream file(cConfigFileName); file.good()) {
-            file << cFullTestConfigJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile(cConfigFileName, cFullTestConfigJSON).IsNone());
 
-        if (std::ofstream file(cMinimalTestConfigFileName); file.good()) {
-            file << cMinimalTestConfigJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile(cMinimalTestConfigFileName, cMinimalTestConfigJSON).IsNone());
     }
 
     void TearDown() override
@@ -160,11 +157,7 @@ TEST_F(CMConfigTest, IgnoreUnusedMonitoringConfig)
     ASSERT_NE(pos, std::string::npos);
     configJSON.insert(pos, "\"pollPeriod\": \"invalid\", \"averageWindow\": \"invalid\", ");
 
-    {
-        std::ofstream file(cConfigFileName);
-        ASSERT_TRUE(file.good());
-        file << configJSON;
-    }
+    ASSERT_TRUE(aos::common::utils::WriteFile(cConfigFileName, configJSON).IsNone());
 
     aos::cm::config::Config config;
 

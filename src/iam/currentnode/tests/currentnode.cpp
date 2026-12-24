@@ -18,6 +18,8 @@
 #include <core/common/tests/utils/log.hpp>
 #include <core/iam/tests/mocks/nodeidprovidermock.hpp>
 
+#include <common/utils/filesystem.hpp>
+
 #include <iam/currentnode/currentnodehandler.hpp>
 #include <iam/currentnode/systeminfo.hpp>
 
@@ -106,15 +108,7 @@ void SetStateFile(NodeState state)
         return;
     }
 
-    std::ofstream file(cProvisioningStatePath);
-
-    if (!file.is_open()) {
-        throw std::runtime_error("Failed to create provisioning state file by path: " + cProvisioningStatePath);
-    }
-
-    file << state.ToString().CStr();
-
-    file.close();
+    ASSERT_TRUE(common::utils::WriteFile(cProvisioningStatePath, state.ToString().CStr()).IsNone());
 }
 
 RetWithError<NodeState> GetStateFromFile()
@@ -164,18 +158,8 @@ protected:
 
         std::filesystem::create_directory(TEST_TMP_DIR);
 
-        std::ofstream cpuInfoFile(cCPUInfoPath);
-        if (!cpuInfoFile.is_open()) {
-            FAIL() << "Failed to create test CPU info file by path: " << cCPUInfoPath;
-        }
-
-        std::ofstream memInfoFile(cMemInfoPath);
-        if (!memInfoFile.is_open()) {
-            FAIL() << "Failed to create test memory info file by path: " << cMemInfoPath;
-        }
-
-        cpuInfoFile << cCPUInfoFileContent;
-        memInfoFile << cMemInfoFileContent;
+        ASSERT_TRUE(common::utils::WriteFile(cCPUInfoPath, cCPUInfoFileContent).IsNone());
+        ASSERT_TRUE(common::utils::WriteFile(cMemInfoPath, cMemInfoFileContent).IsNone());
 
         ON_CALL(mNodeIDProvider, GetNodeID).WillByDefault(Invoke([](String& nodeID) {
             return nodeID.Assign(cNodeID);
@@ -225,12 +209,7 @@ TEST_F(CurrentNodeTest, InitFailsIfMemInfoFileNotFound)
 
 TEST_F(CurrentNodeTest, InitFailsIfMemInfoFileIsEmpty)
 {
-    std::ofstream memInfoFile(cMemInfoPath);
-    if (!memInfoFile.is_open()) {
-        FAIL() << "Failed to create test memory info file";
-    }
-
-    memInfoFile.close();
+    ASSERT_TRUE(common::utils::WriteFile(cMemInfoPath, "").IsNone());
 
     CurrentNodeHandler handler;
 
@@ -264,13 +243,7 @@ TEST_F(CurrentNodeTest, InitReturnsDefaultInfoCPUInfoCorrupted)
     CurrentNodeHandler handler;
 
     // remove test cpu info file
-    std::ofstream cpuInfoFile(cCPUInfoPath);
-    if (!cpuInfoFile.is_open()) {
-        FAIL() << "Failed to create test CPU info file";
-    }
-
-    cpuInfoFile << cCPUInfoFileCorruptedContent;
-    cpuInfoFile.close();
+    ASSERT_TRUE(common::utils::WriteFile(cCPUInfoPath, cCPUInfoFileCorruptedContent).IsNone());
 
     auto err = InitHandler(handler);
     EXPECT_TRUE(err.IsNone());
@@ -305,13 +278,7 @@ TEST_F(CurrentNodeTest, InitSucceedsOnNonStandardProcFile)
     CurrentNodeHandler handler;
 
     // remove test cpu info file
-    std::ofstream cpuInfoFile(cCPUInfoPath);
-    if (!cpuInfoFile.is_open()) {
-        FAIL() << "Failed to create test CPU info file";
-    }
-
-    cpuInfoFile << cEmptyProcFileContent;
-    cpuInfoFile.close();
+    ASSERT_TRUE(common::utils::WriteFile(cCPUInfoPath, cEmptyProcFileContent).IsNone());
 
     auto err = InitHandler(handler);
     ASSERT_TRUE(err.IsNone());
@@ -703,10 +670,7 @@ TEST_F(CurrentNodeTest, InitSetsPartitionTotalSize)
 
 TEST_F(CurrentNodeTest, InitSetsErrorStateIfProvisioningStateFileIsInvalid)
 {
-    {
-        std::ofstream stateFile(cProvisioningStatePath, std::ios::trunc);
-        stateFile << "invalid-state";
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cProvisioningStatePath, "invalid-state").IsNone());
 
     CurrentNodeHandler handler;
 
@@ -739,9 +703,9 @@ TEST_F(CurrentNodeTest, SetStateFailsIfProvisioningStateFileCannotBeWritten)
 
 TEST_F(CurrentNodeTest, GetMemTotalSkipsOtherLines)
 {
-    std::ofstream memInfoFile(cMemInfoPath, std::ios::trunc);
-    memInfoFile << "not a key value line\nMemFree:        1024 kB\nMemTotal:       2048 kB\n";
-    memInfoFile.close();
+    ASSERT_TRUE(common::utils::WriteFile(
+        cMemInfoPath, "not a key value line\nMemFree:        1024 kB\nMemTotal:       2048 kB\n")
+                    .IsNone());
 
     auto [memTotal, err] = utils::GetMemTotal(cMemInfoPath);
 
@@ -751,9 +715,7 @@ TEST_F(CurrentNodeTest, GetMemTotalSkipsOtherLines)
 
 TEST_F(CurrentNodeTest, GetMemTotalFailsOnInvalidValue)
 {
-    std::ofstream memInfoFile(cMemInfoPath, std::ios::trunc);
-    memInfoFile << "MemTotal:       invalid kB\n";
-    memInfoFile.close();
+    ASSERT_TRUE(common::utils::WriteFile(cMemInfoPath, "MemTotal:       invalid kB\n").IsNone());
 
     auto [memTotal, err] = utils::GetMemTotal(cMemInfoPath);
 

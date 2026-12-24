@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <fstream>
 #include <iostream>
 #include <sstream>
 
@@ -13,6 +12,8 @@
 
 #include <core/common/tests/utils/log.hpp>
 #include <core/common/tests/utils/utils.hpp>
+
+#include <common/utils/filesystem.hpp>
 
 #include <sm/config/config.hpp>
 
@@ -104,17 +105,11 @@ public:
     {
         aos::tests::utils::InitLog();
 
-        if (std::ofstream file(cConfigFileName); file.good()) {
-            file << cTestServiceManagerJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile(cConfigFileName, cTestServiceManagerJSON).IsNone());
 
-        if (std::ofstream file(cTestDefaultValuesConfigFileName); file.good()) {
-            file << cTestDefaultValuesJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile(cTestDefaultValuesConfigFileName, cTestDefaultValuesJSON).IsNone());
 
-        if (std::ofstream file(cInvalidConfigFileName); file.good()) {
-            file << cInvalidJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile(cInvalidConfigFileName, cInvalidJSON).IsNone());
 
         std::remove(cNotExistsFileName);
     }

@@ -5,12 +5,13 @@
  */
 
 #include <filesystem>
-#include <fstream>
 
 #include <gtest/gtest.h>
 
 #include <core/common/tests/utils/log.hpp>
 #include <core/common/tests/utils/utils.hpp>
+
+#include <common/utils/filesystem.hpp>
 
 #include <sm/resourcemanager/resourcemanager.hpp>
 
@@ -34,9 +35,7 @@ public:
     {
         tests::utils::InitLog();
 
-        if (auto file = std::ofstream(cResourceInfoFile); !file) {
-            throw std::runtime_error("can't create resource info file");
-        }
+        ASSERT_TRUE(common::utils::WriteFile(cResourceInfoFile, "").IsNone());
 
         mConfig.mResourceInfoFilePath = cResourceInfoFile.c_str();
     }
@@ -65,9 +64,7 @@ TEST_F(ResourcemanagerTest, InitSucceedsNoFile)
 
 TEST_F(ResourcemanagerTest, InitFailsInvalidFormat)
 {
-    if (auto file = std::ofstream(cResourceInfoFile); file) {
-        file << "invalid json format";
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cResourceInfoFile, "invalid json format").IsNone());
 
     auto err = mResourceManager.Init(mConfig);
     EXPECT_FALSE(err.IsNone());
@@ -75,9 +72,7 @@ TEST_F(ResourcemanagerTest, InitFailsInvalidFormat)
 
 TEST_F(ResourcemanagerTest, InitSucceedsEmptyList)
 {
-    if (auto file = std::ofstream(cResourceInfoFile); file) {
-        file << "[]";
-    }
+    ASSERT_TRUE(common::utils::WriteFile(cResourceInfoFile, "[]").IsNone());
 
     auto err = mResourceManager.Init(mConfig);
     EXPECT_TRUE(err.IsNone());
@@ -92,8 +87,7 @@ TEST_F(ResourcemanagerTest, InitSucceedsEmptyList)
 
 TEST_F(ResourcemanagerTest, InitSucceeds)
 {
-    if (auto file = std::ofstream(cResourceInfoFile); file) {
-        file << R"([
+    ASSERT_TRUE(common::utils::WriteFile(cResourceInfoFile, R"([
             {
                 "name": "name0",
                 "sharedCount": 1,
@@ -131,8 +125,8 @@ TEST_F(ResourcemanagerTest, InitSucceeds)
                 "name": "name1",
                 "sharedCount": 2
             }
-        ])";
-    }
+        ])")
+                    .IsNone());
 
     auto err = mResourceManager.Init(mConfig);
     EXPECT_TRUE(err.IsNone());

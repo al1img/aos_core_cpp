@@ -6,8 +6,6 @@
 
 #include <csignal>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
 
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -19,6 +17,7 @@
 
 #include <cm/networkmanager/dnsserver.hpp>
 #include <common/utils/exception.hpp>
+#include <common/utils/filesystem.hpp>
 
 using namespace testing;
 
@@ -56,9 +55,7 @@ protected:
 
     void WritePidFile(const std::string& content) const
     {
-        std::ofstream file(mPidFile, std::ios::out | std::ios::trunc);
-
-        file << content;
+        ASSERT_TRUE(common::utils::WriteFile(mPidFile, content).IsNone());
     }
 
     // Spawns a child that records receiving of SIGHUP by exiting with code 42.
@@ -113,12 +110,7 @@ TEST_F(CMDNSServerTest, UpdateHostsFileWritesEntries)
 
     ASSERT_TRUE(mServer.UpdateHostsFile(hosts).IsNone());
 
-    std::ifstream     file(mDir / "addnhosts");
-    std::stringstream content;
-
-    content << file.rdbuf();
-
-    EXPECT_EQ(content.str(), "10.0.0.1\thost1\thost2\n");
+    EXPECT_EQ(common::utils::ReadFile(mDir / "addnhosts").mValue, "10.0.0.1\thost1\thost2\n");
 }
 
 TEST_F(CMDNSServerTest, UpdateHostsFileTruncatesPreviousContent)

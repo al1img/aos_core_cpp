@@ -6,11 +6,11 @@
 
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <gtest/gtest.h>
 
 #include <common/tests/utils/partition.hpp>
 #include <common/utils/exec.hpp>
+#include <common/utils/filesystem.hpp>
 #include <common/utils/fsplatform.hpp>
 
 #include <core/common/tests/utils/log.hpp>
@@ -49,9 +49,7 @@ class DISABLED_FSPlatformTest : public ::testing::Test {
             {"dd", "if=/dev/urandom", "of=" + (mTestDir / "largefile").string(), "bs=1M", "count=3"});
         ASSERT_TRUE(res.mError.IsNone()) << "Failed to create 3MB test file: " << res.mError.Message();
 
-        std::ofstream smallFile(mTestDir / "smallfile.txt");
-        smallFile << "This is a small text file for testing" << std::endl;
-        smallFile.close();
+        ASSERT_TRUE(utils::WriteFile(mTestDir / "smallfile.txt", "This is a small text file for testing\n").IsNone());
     }
 
     void TearDown() override
@@ -309,8 +307,8 @@ TEST(FSPlatformTest, GetSizes)
     std::filesystem::create_directories(dir / "sub");
 
     {
-        std::ofstream(dir / "file1.bin") << std::string(100, 'a');
-        std::ofstream(dir / "sub" / "file2.bin") << std::string(50, 'b');
+        ASSERT_TRUE(utils::WriteFile(dir / "file1.bin", std::string(100, 'a')).IsNone());
+        ASSERT_TRUE(utils::WriteFile(dir / "sub" / "file2.bin", std::string(50, 'b')).IsNone());
     }
 
     auto [total, totalErr] = fsPlatform.GetTotalSize(dir.c_str());

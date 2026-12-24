@@ -13,6 +13,7 @@
 #include <core/common/tests/utils/utils.hpp>
 
 #include <common/utils/exec.hpp>
+#include <common/utils/filesystem.hpp>
 #include <common/utils/image.hpp>
 
 using namespace testing;
@@ -28,9 +29,7 @@ namespace aos::common::utils {
 static void CreateTestTarFile(
     const std::string& tarPath, const std::string& contentFilePath, const std::string& content)
 {
-    std::ofstream ofs(contentFilePath);
-    ofs << content;
-    ofs.close();
+    ASSERT_TRUE(WriteFile(contentFilePath, content).IsNone());
 
     auto [_, err] = ExecCommand({"tar", "czf", tarPath, contentFilePath});
     EXPECT_TRUE(err.IsNone()) << "Failed to create test tar file: " << tests::utils::ErrorToStr(err);
@@ -112,9 +111,7 @@ TEST(UnpackTarImageTest, UnpackTarImageFailure)
     std::string archivePath = "test_archive.tar";
     std::string destination = "test_unpack_dir";
 
-    std::ofstream ofs(archivePath);
-    ofs << "test_content";
-    ofs.close();
+    ASSERT_TRUE(WriteFile(archivePath, "test_content").IsNone());
 
     auto [upackedSize, err] = GetUnpackedArchiveSize(archivePath);
 
@@ -191,13 +188,9 @@ TEST(ImageTest, CalculateDirDigest)
 
     fs::create_directory(dir);
 
-    std::ofstream ofs1(file1);
-    ofs1 << fileContent;
-    ofs1.close();
+    ASSERT_TRUE(WriteFile(file1, fileContent).IsNone());
 
-    std::ofstream ofs2(file2);
-    ofs2 << fileContent;
-    ofs2.close();
+    ASSERT_TRUE(WriteFile(file2, fileContent).IsNone());
 
     auto result = CalculateDirDigest(dir);
 
@@ -250,7 +243,7 @@ TEST(ImageTest, CalculateDirDigestFailsOnFileNameWithNewLine)
     fs::remove_all(dir);
     fs::create_directory(dir);
 
-    std::ofstream(dir + "/new\nline.txt") << "content";
+    ASSERT_TRUE(WriteFile(dir + "/new\nline.txt", "content").IsNone());
 
     auto result = CalculateDirDigest(dir);
 
@@ -266,8 +259,8 @@ TEST(ImageTest, CalculateDirDigestIsDeterministicAndDependsOnFileNames)
     fs::remove_all(dir);
     fs::create_directories(dir + "/sub");
 
-    std::ofstream(dir + "/a.txt") << "a";
-    std::ofstream(dir + "/sub/b.txt") << "b";
+    ASSERT_TRUE(WriteFile(dir + "/a.txt", "a").IsNone());
+    ASSERT_TRUE(WriteFile(dir + "/sub/b.txt", "b").IsNone());
 
     auto first  = CalculateDirDigest(dir);
     auto second = CalculateDirDigest(dir);

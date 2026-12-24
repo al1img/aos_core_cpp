@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <fstream>
 #include <iostream>
 
 #include <gmock/gmock.h>
@@ -1075,7 +1074,7 @@ TEST_F(DatabaseTest, InitFailsIfWorkDirCanNotBeCreated)
 {
     const auto file = mWorkingDir / "file";
 
-    std::ofstream(file) << "not a directory";
+    ASSERT_TRUE(aos::common::utils::WriteFile(file, "not a directory").IsNone());
 
     // The parent of the work dir is a regular file, so the work dir can't be created.
     auto err = mDB.Init((file / "workdir").string(), mMigrationConfig);

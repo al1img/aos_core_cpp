@@ -6,9 +6,10 @@
  */
 
 #include <filesystem>
-#include <fstream>
 
 #include <gtest/gtest.h>
+
+#include <common/utils/filesystem.hpp>
 
 #include <iam/database/database.hpp>
 
@@ -519,7 +520,7 @@ TEST_F(DatabaseTest, InitFailsIfWorkingDirIsFile)
 {
     const auto filePath = std::filesystem::path(cWorkingDir) / "file";
 
-    std::ofstream(filePath) << "data";
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "data").IsNone());
 
     mDatabaseConfig.mWorkingDir = (filePath / "dir").string();
 
@@ -530,7 +531,7 @@ TEST_F(DatabaseTest, InitFailsOnInvalidMigrationPath)
 {
     const auto filePath = std::filesystem::path(cWorkingDir) / "file";
 
-    std::ofstream(filePath) << "data";
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "data").IsNone());
 
     mDatabaseConfig.mMigrationPath       = (filePath / "migration").string();
     mDatabaseConfig.mMergedMigrationPath = (filePath / "merged").string();
@@ -585,7 +586,7 @@ TEST_F(DatabaseTest, SaveFailsIfWorkingDirIsFile)
 {
     const auto filePath = std::filesystem::path(cWorkingDir) / "file";
 
-    std::ofstream(filePath) << "data";
+    ASSERT_TRUE(common::utils::WriteFile(filePath, "data").IsNone());
 
     mDatabaseConfig.mWorkingDir = (filePath / "dir").string();
 

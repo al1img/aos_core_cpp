@@ -5,7 +5,6 @@
  */
 
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <sstream>
 
@@ -14,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <common/config/config.hpp>
+#include <common/utils/filesystem.hpp>
 #include <common/utils/utils.hpp>
 
 using namespace testing;
@@ -56,17 +56,11 @@ class CommonConfigTest : public Test {
 public:
     void SetUp() override
     {
-        if (std::ofstream file("test_monitoring.json"); file.good()) {
-            file << cTestMonitoringJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile("test_monitoring.json", cTestMonitoringJSON).IsNone());
 
-        if (std::ofstream file("test_migration.json"); file.good()) {
-            file << cTestMigrationJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile("test_migration.json", cTestMigrationJSON).IsNone());
 
-        if (std::ofstream file("test_journal_alerts.json"); file.good()) {
-            file << cTestJournalAlertsJSON;
-        }
+        ASSERT_TRUE(aos::common::utils::WriteFile("test_journal_alerts.json", cTestJournalAlertsJSON).IsNone());
     }
 
     void TearDown() override
@@ -83,13 +77,10 @@ public:
 
 TEST_F(CommonConfigTest, ParseMonitoringConfig)
 {
-    std::ifstream file("test_monitoring.json");
-    ASSERT_TRUE(file.is_open());
+    const auto content = aos::common::utils::ReadFile("test_monitoring.json");
+    ASSERT_TRUE(content.mError.IsNone());
 
-    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    file.close();
-
-    auto jsonObject = aos::common::utils::ParseJson(content);
+    auto jsonObject = aos::common::utils::ParseJson(content.mValue);
     ASSERT_TRUE(jsonObject.mError.IsNone());
 
     Poco::JSON::Object::Ptr                          object = jsonObject.mValue.extract<Poco::JSON::Object::Ptr>();
@@ -105,13 +96,10 @@ TEST_F(CommonConfigTest, ParseMonitoringConfig)
 
 TEST_F(CommonConfigTest, ParseMigrationConfig)
 {
-    std::ifstream file("test_migration.json");
-    ASSERT_TRUE(file.is_open());
+    const auto content = aos::common::utils::ReadFile("test_migration.json");
+    ASSERT_TRUE(content.mError.IsNone());
 
-    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    file.close();
-
-    auto jsonObject = aos::common::utils::ParseJson(content);
+    auto jsonObject = aos::common::utils::ParseJson(content.mValue);
     ASSERT_TRUE(jsonObject.mError.IsNone());
 
     Poco::JSON::Object::Ptr                          object = jsonObject.mValue.extract<Poco::JSON::Object::Ptr>();
@@ -128,13 +116,10 @@ TEST_F(CommonConfigTest, ParseMigrationConfig)
 
 TEST_F(CommonConfigTest, ParseJournalAlertsConfig)
 {
-    std::ifstream file("test_journal_alerts.json");
-    ASSERT_TRUE(file.is_open());
+    const auto content = aos::common::utils::ReadFile("test_journal_alerts.json");
+    ASSERT_TRUE(content.mError.IsNone());
 
-    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    file.close();
-
-    auto jsonObject = aos::common::utils::ParseJson(content);
+    auto jsonObject = aos::common::utils::ParseJson(content.mValue);
     ASSERT_TRUE(jsonObject.mError.IsNone());
 
     Poco::JSON::Object::Ptr                          object = jsonObject.mValue.extract<Poco::JSON::Object::Ptr>();

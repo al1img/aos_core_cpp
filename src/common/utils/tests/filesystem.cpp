@@ -123,7 +123,7 @@ TEST_F(FSTest, PatternHandling)
 
 TEST_F(FSTest, CalculateSize)
 {
-    std::array<char, 1024> buffer;
+    const std::string buffer(1024, '\0');
 
     const auto root = std::filesystem::path(cTestDir) / "size-test";
     const auto f1   = root / "f1";
@@ -133,21 +133,13 @@ TEST_F(FSTest, CalculateSize)
     std::filesystem::create_directories(f1s1);
     std::filesystem::create_directories(f2);
 
-    if (auto file = std::ofstream(root / "root.txt", std::ios::binary); file.good()) {
-        file.write(buffer.data(), buffer.size());
-    }
+    ASSERT_TRUE(WriteFile(root / "root.txt", buffer).IsNone());
 
-    if (auto file = std::ofstream(f1 / "f1.txt", std::ios::binary); file.good()) {
-        file.write(buffer.data(), buffer.size());
-    }
+    ASSERT_TRUE(WriteFile(f1 / "f1.txt", buffer).IsNone());
 
-    if (auto file = std::ofstream(f1s1 / "f1s1.txt", std::ios::binary); file.good()) {
-        file.write(buffer.data(), buffer.size());
-    }
+    ASSERT_TRUE(WriteFile(f1s1 / "f1s1.txt", buffer).IsNone());
 
-    if (auto file = std::ofstream(f2 / "f2.txt", std::ios::binary); file.good()) {
-        file.write(buffer.data(), buffer.size());
-    }
+    ASSERT_TRUE(WriteFile(f2 / "f2.txt", buffer).IsNone());
 
     auto [size, err] = CalculateSize(root.string());
 
@@ -211,11 +203,7 @@ TEST_F(FSTest, CalculateSizeOfRegularFile)
 
     std::filesystem::create_directories(cTestDir);
 
-    {
-        std::ofstream stream(file, std::ios::binary);
-
-        stream << "12345";
-    }
+    ASSERT_TRUE(WriteFile(file, "12345").IsNone());
 
     auto [size, err] = CalculateSize(file.string());
 
@@ -234,11 +222,7 @@ TEST_F(FSTest, ChangeOwnerRecursive)
 
     std::filesystem::create_directories(root / "sub");
 
-    {
-        std::ofstream stream(root / "sub" / "file.txt");
-
-        stream << "data";
-    }
+    ASSERT_TRUE(WriteFile(root / "sub" / "file.txt", "data").IsNone());
 
     // Changing the owner to the current one is always permitted.
     EXPECT_NO_THROW(ChangeOwner(root.string(), getuid(), getgid()));

@@ -4,8 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <fstream>
-
 #include <gmock/gmock.h>
 
 #include <core/common/tests/utils/log.hpp>
@@ -13,6 +11,7 @@
 
 #include <cm/database/database.hpp>
 #include <common/utils/exception.hpp>
+#include <common/utils/filesystem.hpp>
 
 using namespace testing;
 
@@ -358,9 +357,7 @@ protected:
 
     std::string ReadMigrationScript(const std::string& name) const
     {
-        std::ifstream file(std::filesystem::path(mDatabaseConfig.mMigrationPath) / name);
-
-        return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        return common::utils::ReadFile(std::filesystem::path(mDatabaseConfig.mMigrationPath) / name).mValue;
     }
 
     // Executes SQL through a second session opened on the same database file.
@@ -1534,7 +1531,7 @@ TEST_F(CMDatabaseTest, InitFailsIfWorkingDirIsFile)
 {
     std::filesystem::create_directories(cWorkingDir);
 
-    std::ofstream(std::string(cWorkingDir) + "/file") << "data";
+    ASSERT_TRUE(common::utils::WriteFile(std::string(cWorkingDir) + "/file", "data").IsNone());
 
     mDatabaseConfig.mWorkingDir = std::string(cWorkingDir) + "/file/sub";
 

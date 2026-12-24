@@ -26,6 +26,7 @@
 #include <core/iam/tests/mocks/certloadermock.hpp>
 
 #include <common/downloader/downloader.hpp>
+#include <common/utils/filesystem.hpp>
 #include <common/utils/httpstatus.hpp>
 
 #include "stubs/httpserverstub.hpp"
@@ -69,8 +70,7 @@ protected:
 
         std::filesystem::create_directory("download");
 
-        std::ofstream ofs("test_file.dat", std::ios::binary);
-        ofs << "This is a test file";
+        ASSERT_TRUE(aos::common::utils::WriteFile("test_file.dat", "This is a test file").IsNone());
     }
 
     void CreateLargeFile(const std::string& filename, size_t sizeMB)
@@ -131,10 +131,7 @@ TEST_F(DownloaderTest, Download)
 
     EXPECT_TRUE(std::filesystem::exists(mFilePath));
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "This is a test file");
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, "This is a test file");
 
     StopServer();
 }
@@ -146,10 +143,7 @@ TEST_F(DownloaderTest, DownloadFileScheme)
 
     EXPECT_TRUE(std::filesystem::exists(mFilePath));
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "This is a test file");
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, "This is a test file");
 }
 
 TEST_F(DownloaderTest, DownloadLargeFileWithProgress)
@@ -299,14 +293,11 @@ TEST_P(DownloaderTLSFailureTest, CredentialFailureNeverDownloadsUnverifiedConten
             }
         }));
 
-    std::ofstream(mFilePath) << "partial download";
+    ASSERT_TRUE(aos::common::utils::WriteFile(mFilePath, "partial download").IsNone());
     auto url = "https://localhost:" + std::to_string(socket.address().port()) + "/test_file.dat";
     EXPECT_FALSE(mDownloader.Download(mCancelCtx, "tls_failure", *CreateURLs({url}), mFilePath.c_str()).IsNone());
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "partial download");
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, "partial download");
 
     server.stopAll(true);
 }
@@ -332,10 +323,7 @@ TEST_F(DownloaderTest, FallbackToNextURL)
         *CreateURLs({"http://127.0.0.1:1/test_file.dat", "http://localhost:8005/test_file.dat"}), mFilePath.c_str());
     EXPECT_EQ(err, aos::ErrorEnum::eNone);
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "This is a test file");
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, "This is a test file");
 
     StopServer();
 }
@@ -443,7 +431,7 @@ TEST_F(DownloaderTest, ResumeFailureKeepsPartialFile)
 
     server.start();
 
-    std::ofstream(mFilePath, std::ios::binary) << "partial download";
+    ASSERT_TRUE(aos::common::utils::WriteFile(mFilePath, "partial download").IsNone());
 
     auto url = "http://127.0.0.1:" + std::to_string(socket.address().port()) + "/test_file.dat";
     auto err = mDownloader.Download(mCancelCtx, "digest_resume_failure", *CreateURLs({url}), mFilePath.c_str());
@@ -452,10 +440,7 @@ TEST_F(DownloaderTest, ResumeFailureKeepsPartialFile)
     EXPECT_EQ(headCount, 0);
     EXPECT_EQ(getCount, 2);
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "partial download");
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, "partial download");
 
     server.stopAll(true);
 }
@@ -499,7 +484,7 @@ TEST_F(DownloaderTest, ResumesWithRangedGetWhenHeadIsForbidden)
 
     server.start();
 
-    std::ofstream(mFilePath, std::ios::binary) << fileContent.substr(0, partialSize);
+    ASSERT_TRUE(aos::common::utils::WriteFile(mFilePath, fileContent.substr(0, partialSize)).IsNone());
 
     auto url = "http://127.0.0.1:" + std::to_string(socket.address().port()) + "/test_file.dat";
     auto err = mDownloader.Download(mCancelCtx, "digest_ranged_get", *CreateURLs({url}), mFilePath.c_str());
@@ -508,10 +493,7 @@ TEST_F(DownloaderTest, ResumesWithRangedGetWhenHeadIsForbidden)
     EXPECT_EQ(headCount, 0);
     EXPECT_TRUE(rangeRequested);
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, fileContent);
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, fileContent);
 
     server.stopAll(true);
 }
@@ -532,7 +514,7 @@ TEST_F(DownloaderTest, ResumeRestartsWhenServerIgnoresRange)
 
     server.start();
 
-    std::ofstream(mFilePath, std::ios::binary) << "stale partial";
+    ASSERT_TRUE(aos::common::utils::WriteFile(mFilePath, "stale partial").IsNone());
 
     auto url = "http://127.0.0.1:" + std::to_string(socket.address().port()) + "/test_file.dat";
     auto err = mDownloader.Download(mCancelCtx, "digest_ignore_range", *CreateURLs({url}), mFilePath.c_str());
@@ -540,10 +522,7 @@ TEST_F(DownloaderTest, ResumeRestartsWhenServerIgnoresRange)
     EXPECT_TRUE(err.IsNone());
     EXPECT_TRUE(rangeRequested);
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, fileContent);
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, fileContent);
 
     server.stopAll(true);
 }
@@ -572,7 +551,7 @@ TEST_F(DownloaderTest, ResumeRestartsWhenRangeNotSatisfiable)
 
     server.start();
 
-    std::ofstream(mFilePath, std::ios::binary) << "partial file bigger than the remote one";
+    ASSERT_TRUE(aos::common::utils::WriteFile(mFilePath, "partial file bigger than the remote one").IsNone());
 
     auto url = "http://127.0.0.1:" + std::to_string(socket.address().port()) + "/test_file.dat";
     auto err = mDownloader.Download(mCancelCtx, "digest_range_416", *CreateURLs({url}), mFilePath.c_str());
@@ -580,10 +559,7 @@ TEST_F(DownloaderTest, ResumeRestartsWhenRangeNotSatisfiable)
     EXPECT_TRUE(err.IsNone());
     EXPECT_EQ(getCount, 2);
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, fileContent);
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, fileContent);
 
     server.stopAll(true);
 }
@@ -601,8 +577,8 @@ TEST_F(DownloaderTest, DownloadFileSchemeDirectoryFails)
 
 TEST_F(DownloaderTest, DownloadFileSchemeEmptyFile)
 {
-    std::ofstream("empty_file.dat", std::ios::binary);
-    std::ofstream(mFilePath, std::ios::binary) << "previous content";
+    ASSERT_TRUE(aos::common::utils::WriteFile("empty_file.dat", "").IsNone());
+    ASSERT_TRUE(aos::common::utils::WriteFile(mFilePath, "previous content").IsNone());
 
     auto err = mDownloader.Download(
         mCancelCtx, "digest_empty_file", *CreateURLs({"file://empty_file.dat"}), mFilePath.c_str());
@@ -740,10 +716,7 @@ TEST_F(DownloaderTest, IntegrityErrorFallsBackToNextURL)
     EXPECT_TRUE(err.IsNone());
     EXPECT_EQ(requestCount, 1);
 
-    std::ifstream ifs(mFilePath, std::ios::binary);
-    std::string   content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, "This is a test file");
+    EXPECT_EQ(aos::common::utils::ReadFile(mFilePath).mValue, "This is a test file");
 
     integrityServer.stopAll(true);
     fileServer.stopAll(true);

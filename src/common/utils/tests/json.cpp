@@ -15,6 +15,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <common/utils/filesystem.hpp>
 #include <common/utils/grpchelper.hpp>
 #include <common/utils/json.hpp>
 
@@ -269,10 +270,7 @@ TEST_F(JsonTest, WriteJsonToFileSucceeds)
 
     EXPECT_EQ(WriteJsonToFile(object, path), aos::ErrorEnum::eNone);
 
-    std::ifstream file(path);
-    std::string   content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-
-    EXPECT_EQ(content, R"({"key":"value"})");
+    EXPECT_EQ(ReadFile(path).mValue, R"({"key":"value"})");
 
     std::remove(path.c_str());
 }
